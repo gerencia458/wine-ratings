@@ -100,8 +100,11 @@ button { font: inherit; cursor: pointer; }
 
 .list { display: grid; gap: 12px; }
 .wine { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-.wine-head { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 14px 16px 10px; align-items: start; }
+.wine-head { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 14px 16px 10px; align-items: start; cursor: pointer; }
+.wine-head:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+.wine-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .wine-head h2 { font-size: 1.35rem; line-height: 1.15; }
+.details-hint { color: var(--accent); font-size: .76rem; margin-top: 5px; }
 .producer { color: var(--muted); font-size: .82rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
 .meta { color: var(--muted); font-size: .85rem; margin-top: 3px; }
 .score { text-align: right; display: grid; gap: 0; justify-items: end; }
@@ -138,6 +141,12 @@ button { font: inherit; cursor: pointer; }
 .cellar-note p { margin: 3px 0; line-height: 1.4; }
 .cellar-serving { color: var(--muted); font-size: 12px; }
 .cellar-basis { color: var(--muted); font-size: 11px; font-style: italic; }
+.cellar-warning { color: #d5a96b; font-size: .78rem; }
+.cellar-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: .76rem; }
+.cellar-links span { color: var(--muted); }
+.cellar-links a { color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line)); border-radius: 999px; padding: 3px 7px; text-decoration: none; }
+.cellar-links a:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.source-checks { border-top: 1px solid var(--line); padding-top: 8px; }
 .tasting { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: .9rem; flex-wrap: wrap; }
 .tasting .when { color: var(--muted); flex: 1 1 auto; }
 .tasting .p { font-weight: 600; }
@@ -282,6 +291,11 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
 
 <script src="supabase.min.js"></script>
 <script src="config.js?v=1"></script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=4"></script>
+<script>
+if ("serviceWorker" in navigator) {
+  addEventListener("load", () => navigator.serviceWorker.register("sw.js?v=4", { updateViaCache: "none" }).catch(() => {}));
+}
+</script>
 </body>
 </html>

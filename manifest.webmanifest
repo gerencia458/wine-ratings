@@ -1,7 +1,7 @@
 {
   "name": "Wine Ratings",
   "short_name": "Wine",
-  "start_url": "./",
+  "start_url": "./?pwa=4",
   "scope": "./",
   "display": "standalone",
   "background_color": "#120e10",

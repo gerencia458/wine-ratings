@@ -22,20 +22,117 @@
 
   const cellarOverrides = {
     "artadi|vina de gain|2019": {
-      label: "Drink now",
-      window: "Now–2030",
-      note: "At a good stage today. More time may soften it and add savory notes, but it is unlikely to improve dramatically.",
-      serving: "Decant 45–60 minutes.",
-      basis: "Published guidance",
+      label: "Drink now", window: "Research consensus: 2023–2030",
+      note: "Published windows vary widely; 2030 is a conservative midpoint rather than a hard expiry.",
+      serving: "Decant 45–60 minutes.", basis: "Research-backed · multiple published windows",
+      sources: [
+        { name: "Cork & Curve", url: "https://corkandcurve.com/wine/artadi/vinas-de-gain/" },
+        { name: "Winebuyers", url: "https://winebuyers.com/en_GB/products/perfect-bottle-Artadi-Vinas-de-Gain-Tinto-Rioja-Alavesa-2019-1-x-75cl" },
+        { name: "Bottlio", url: "https://bottlio.dk/vin/bodegas-artadi-vinas-de-gain-2019" },
+      ],
     },
     "artadi|vina de gain|2022": {
-      label: "Hold or drink",
-      window: "Best estimate: 2027–2030 · broader window: 2025–2032",
+      label: "Hold or drink", window: "Published window: 2025–2032",
       note: "The structured tannins and bright acidity should integrate over the next 2–4 years.",
-      serving: "If opening now, decant 1–2 hours.",
-      basis: "Published guidance",
+      serving: "If opening now, decant 1–2 hours.", basis: "Research-backed · published vintage window",
+      sources: [{ name: "WineSeekr / AG Wines", url: "https://wineseekr.com/de/wine/11416" }],
+    },
+    "artadi|valdegines|2018": {
+      label: "Drink or hold", window: "Published window: 2021–2032",
+      note: "Inside its published window, with enough structure to keep developing under good storage.",
+      serving: "Decant about 1–2 hours.", basis: "Research-backed · published vintage window",
+      sources: [
+        { name: "Cielo del Vino", url: "https://www.cielo-del-vino.de/artadi-valdegines-2018.html" },
+        { name: "Artadi", url: "https://artadi.com/sites/default/files/notas-cata/fichavaldegines2018esp.pdf" },
+      ],
+    },
+    "artadi|valdegines|2022": {
+      label: "Drink or hold", window: "Published consensus: 2025–2035",
+      note: "Multiple published sources agree that it is entering its window and can develop into the mid-2030s.",
+      serving: "Decant about 1–2 hours.", basis: "Research-backed · multiple published windows",
+      sources: [
+        { name: "Vinous via Wein-Werte", url: "https://wein-werte.com/en/product/artadi-valdegines-2022-750ml/" },
+        { name: "Grand Cru Wijnen", url: "https://www.grandcruwijnen.nl/en/2022-artadi-valdegines" },
+      ],
+    },
+    "bodega maranones|maranones|2021": {
+      label: "Drink or hold", window: "Published window: 2024–2032",
+      note: "It is inside its published window; drink for fresh Garnacha fruit or hold for more savory development.",
+      serving: "Decant 30–60 minutes.", basis: "Research-backed · published vintage window",
+      sources: [
+        { name: "Grand Cru Wijnen", url: "https://www.grandcruwijnen.nl/en/2021-bodegas-maranones-maranones" },
+        { name: "Bodega Marañones", url: "https://www.bodegamaranones.com/en/wines/maranones-tinto-2021/" },
+      ],
+    },
+    "valduero|valduero 6|2015": {
+      label: "Drink or hold", window: "Published guidance: now–2035",
+      note: "A mature, long-aged Tempranillo that is ready now and has published support for holding through about 2035.",
+      serving: "Decant 45–90 minutes.", basis: "Research-backed · critic and producer context",
+      sources: [
+        { name: "Wine Enthusiast", url: "https://www.wineenthusiast.com/buying-guide/valduero-2015-reserva-premium-6-anos-tempranillo-ribera-del-duero/" },
+        { name: "Bodegas Valduero", url: "https://valduero.com/products/seis-anos-gran-reserva" },
+      ],
+    },
+    "roda|roda 1|2011": {
+      label: "Drink now or hold", window: "Cross-source range: 2020–2035",
+      note: "Published windows conflict sharply (one ends in 2026; another runs to 2040), so 2035 is a cautious compromise. Bottle condition matters greatly.",
+      serving: "Stand upright for sediment, then decant carefully for 30–60 minutes.", basis: "Research-backed · conflicting published windows",
+      sources: [
+        { name: "Vinous", url: "https://vinous.com/wines/bodegas-roda-reserva-rioja/2011" },
+        { name: "Decanter via WHWC", url: "https://whwc.com/roda-rioja-roda-i-reserva-2011/" },
+      ],
+    },
+    "la horra|corimbo 1|2018": {
+      label: "Hold or drink", window: "Published window: 2025–2038",
+      note: "It has entered its published window and should continue developing for years in good storage.",
+      serving: "Decant about 1 hour.", basis: "Research-backed · published vintage window",
+      sources: [
+        { name: "Vinous", url: "https://vinous.com/wines/bodegas-la-horra-corimbo-i/2018" },
+        { name: "Bodegas La Horra", url: "https://owac.es/wp-content/uploads/2023/12/CORIMBOI.pdf" },
+      ],
+    },
+    "la horra|corimbo 1|2020": {
+      label: "Hold", window: "Critic window: 2029–2040",
+      note: "A concentrated, structured vintage with published guidance favoring more bottle age before its main window.",
+      serving: "If opening early, decant 2 hours.", basis: "Research-backed · Tim Atkin MW vintage window",
+      sources: [
+        { name: "Tim Atkin MW", url: "https://www.riberadelduero.es/sites/default/files/2025-11/TimAtkinMW-Ribera2025-Top100-121125.pdf" },
+        { name: "Vivino", url: "https://www.vivino.com/es/la-horra-corimbo-i/w/2066279?year=2020" },
+      ],
+    },
+    "vega sicilia|alion|2016": {
+      label: "Drink or hold", window: "Published consensus: 2020–2036",
+      note: "Ready now, with the producer and Wine-Searcher both supporting substantial further aging under ideal storage.",
+      serving: "Decant 1–2 hours.", basis: "Research-backed · producer and Wine-Searcher",
+      sources: [
+        { name: "Wine-Searcher", url: "https://www.wine-searcher.com/find/vega+sicilia+alion+ribera+duero+castilla+y+leon+spain/2016" },
+        { name: "Vega Sicilia", url: "https://www.temposvegasicilia.com/en/wine/232/alion/2016" },
+        { name: "Vivino", url: "https://www.vivino.com/en/alion-ribera-del-duero/w/77171?year=2016" },
+      ],
+    },
+    "buccella|mica|2020": {
+      label: "Drink now or hold", window: "Published guidance: immediate to medium term",
+      note: "The public description calls it forward and plush, built for immediate enjoyment and medium-term aging; no reliable public end year was found.",
+      serving: "Decant 45–90 minutes.", basis: "Research-backed · qualitative guidance only",
+      sources: [{ name: "Omaha Wine Company", url: "https://omahawine.com/product/mica-cabernet-sauvignon-2020/" }],
     },
   };
+
+  // Keep researched guidance attached when a saved wine is corrected to its official producer/name.
+  cellarOverrides["bodegas valduero|valduero 6 anos reserva premium|2015"] = cellarOverrides["valduero|valduero 6|2015"];
+  cellarOverrides["bodegas roda|roda i reserva|2011"] = cellarOverrides["roda|roda 1|2011"];
+  cellarOverrides["bodegas la horra|corimbo i|2018"] = cellarOverrides["la horra|corimbo 1|2018"];
+  cellarOverrides["bodegas la horra|corimbo i|2020"] = cellarOverrides["la horra|corimbo 1|2020"];
+
+  function researchLinks(wine, vintage) {
+    const q = encodeURIComponent(`${wine.producer} ${wine.name} ${vintage}`);
+    return [
+      { name: "CellarTracker", url: `https://www.cellartracker.com/search.asp?szSearch=${q}` },
+      { name: "Wine-Searcher", url: `https://www.wine-searcher.com/find/${q}` },
+      { name: "Vivino", url: `https://www.vivino.com/search/wines?q=${q}` },
+      { name: "InVintory", url: "https://app.invintory.com/" },
+    ];
+  }
 
   const cellarProfiles = [
     { match: /cabernet|nebbiolo|tannat|aglianico|barolo|barbaresco|bordeaux|petit verdot/, ages: [6, 15], kind: "structured red" },
@@ -53,6 +150,7 @@
       note: "Non-vintage wine is generally blended for current drinking, though good storage can preserve it for a few years.",
       serving: "Open when ready and serve at the appropriate temperature for its style.",
       basis: "Automatic estimate · non-vintage",
+      sources: [],
     };
 
     const year = Number(vintage);
@@ -78,7 +176,8 @@
       window: `Estimated window: ${start}–${end}`,
       note,
       serving,
-      basis: `Automatic estimate · ${basisName}`,
+      basis: `Automatic estimate · ${basisName} · not yet source-verified`,
+      sources: [],
     };
   }
 
@@ -180,12 +279,15 @@
       const b = band(g.avg);
       const metaBits = [g.w.region, g.w.grape].filter(Boolean).map(esc).join(" · ");
       const bestNote = g.vintages.length > 1 ? `Best: ${esc(g.best.vintage)} · ${fmtScore(+g.best.avg.toFixed(1))}` : "";
+      const newestKey = g.w.id + "|" + g.vintages[0].vintage;
+      const newestOpen = open.has(newestKey);
       return `<article class="wine">
-        <div class="wine-head">
+        <div class="wine-head" data-toggle="${esc(newestKey)}" role="button" tabindex="0" aria-expanded="${newestOpen}" aria-label="Show aging details for ${esc(g.w.name)} ${esc(g.vintages[0].vintage)}">
           <div>
             <div class="producer">${esc(g.w.producer)}</div>
             <h2>${esc(g.w.name)}</h2>
             ${metaBits ? `<div class="meta">${metaBits}</div>` : ""}
+            <div class="details-hint">Tap for aging details</div>
           </div>
           <div class="score">
             <b class="num">${fmtScore(+g.avg.toFixed(1))}</b>
@@ -200,13 +302,14 @@
             const isOpen = open.has(key);
             const vb = band(v.avg);
             const cellar = cellarAdvice(g.w, v.vintage);
+            const checks = researchLinks(g.w, v.vintage);
             const sub = [v.list.length > 1 ? `${v.list.length} tastings` : "1 tasting", v.lastPrice].filter(Boolean).join(" · ");
             return `<button class="vrow" type="button" data-toggle="${esc(key)}" aria-expanded="${isOpen}">
                 <span class="yr num">${esc(v.vintage)}</span>
                 <span><span class="band ${vb.cls}">${vb.label}</span> <span class="sub">${esc(sub)}</span>
                   <div class="bar" aria-hidden="true"><i style="width:${Math.max(0, (v.avg - 50) * 2)}%"></i></div></span>
                 <span class="pts num">${fmtScore(+v.avg.toFixed(1))}</span>
-                <span class="chev" aria-hidden="true">Edit ›</span>
+                <span class="chev" aria-hidden="true">Aging details ›</span>
               </button>
               ${isOpen ? `<div class="tastings">
                 ${cellar ? `<aside class="cellar-note">
@@ -214,6 +317,8 @@
                   <p>${esc(cellar.note)}</p>
                   <p class="cellar-serving">${esc(cellar.serving)} Store around 12–16°C; if kept in a warm room, drink sooner.</p>
                   <p class="cellar-basis">${esc(cellar.basis)}</p>
+                  ${cellar.sources && cellar.sources.length ? `<div class="cellar-links"><span>Evidence used:</span>${cellar.sources.map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>`).join("")}</div>` : `<p class="cellar-warning">No wine-specific published window has been added yet.</p>`}
+                  <div class="cellar-links source-checks"><span>Cross-check:</span>${checks.map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>`).join("")}</div>
                 </aside>` : ""}
                 ${v.list.map(t => `
                 <div class="tasting">
@@ -396,6 +501,15 @@
     if (ed) return openForm({ tasting: tastings.get(ed.dataset.edit) });
     if (ag) return openForm({ wineId: ag.dataset.again, vintage: ag.dataset.vintage || null });
     if (tg) { const k = tg.dataset.toggle; open.has(k) ? open.delete(k) : open.add(k); render(); }
+  });
+  $("list").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const tg = e.target.closest("[data-toggle]");
+    if (!tg || tg.classList.contains("vrow")) return;
+    e.preventDefault();
+    const k = tg.dataset.toggle;
+    open.has(k) ? open.delete(k) : open.add(k);
+    render();
   });
 
   // Pick up friends' changes when the app comes back to the foreground, and every minute while open.
