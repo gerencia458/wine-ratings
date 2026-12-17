@@ -200,6 +200,7 @@
   const open = new Set();
   const windowResults = new Map();
   const activeLookups = new Set();
+  const attemptedLookups = new Set();
   let editing = null;
 
   function setStatus(msg, err) {
@@ -241,7 +242,8 @@
   async function searchDrinkingWindow(wine, vintage) {
     const key = wine.id + "|" + vintage;
     if (vintage === "NV" || publishedCellarSources(wine, vintage).length ||
-        windowResults.get(key)?.status === "found" || activeLookups.has(key)) return;
+        windowResults.get(key)?.status === "found" || attemptedLookups.has(key)) return;
+    attemptedLookups.add(key);
     activeLookups.add(key);
     try {
       const { data, error } = await sb.functions.invoke("drinking-window", {
@@ -287,7 +289,7 @@
         return { vintage: v, list, avg: avg(list.map(x => x.rating)), lastPrice: priced ? fmtPrice(priced.price) : "" };
       }).sort((a, b) => (a.vintage === "NV") - (b.vintage === "NV") || Number(b.vintage) - Number(a.vintage));
       const best = vintages.reduce((m, v) => v.avg > m.avg ? v : m, vintages[0]);
-      out.push({ w, vintages, avg: avg(ts.map(x => x.rating)), best, latest: Math.max(...ts.map(x => x.createdAt)) });
+      out.push({ w, vintages, avg: avg(ts.map(x => x.rating)), count: ts.length, best, latest: Math.max(...ts.map(x => x.createdAt)) });
     }
     return out;
   }
@@ -331,7 +333,7 @@
           </div>
           <div class="score">
             <b class="num">${fmtScore(+g.avg.toFixed(1))}</b>
-            <span>${g.vintages.length > 1 ? "avg across vintages" : "rating"}</span>
+            <span>${g.count > 1 ? `Avg · ${g.count} tastings` : "Rating"}</span>
             <span class="band ${b.cls}">${b.label}</span>
             ${bestNote ? `<span>${bestNote}</span>` : ""}
           </div>
@@ -346,7 +348,7 @@
               sources.push(...(windowResults.get(key)?.sources || [])
                 .filter(source => /^https:\/\//i.test(source.url)));
             }
-            const sub = [v.list.length > 1 ? `${v.list.length} tastings` : "1 tasting", v.lastPrice].filter(Boolean).join(" · ");
+            const sub = [v.list.length > 1 ? `Avg · ${v.list.length} tastings` : "1 tasting", v.lastPrice].filter(Boolean).join(" · ");
             return `<button class="vrow" type="button" data-toggle="${esc(key)}" aria-expanded="${isOpen}">
                 <span class="yr num">${esc(v.vintage)}</span>
                 <span><span class="band ${vb.cls}">${vb.label}</span> <span class="sub">${esc(sub)}</span>
@@ -355,6 +357,7 @@
                 <span class="chev" aria-hidden="true">Aging details ›</span>
               </button>
               ${isOpen ? `<div class="tastings">
+                <button class="btn ghost" type="button" data-again="${esc(g.w.id)}" data-vintage="${esc(v.vintage)}">+ Add tasting for ${esc(v.vintage)}</button>
                 <aside class="cellar-note">
                   <div class="cellar-head"><b>Drinking window</b></div>
                   ${sources.map(s => `
@@ -371,7 +374,6 @@
                   <span class="when">${fmtDate(t.createdAt)}${t.price != null && t.price !== "" ? " · " + esc(fmtPrice(t.price)) : ""}</span>
                   <button class="btn" type="button" data-edit="${esc(t.id)}">Edit price / rating</button>
                 </div>`).join("")}
-                <button class="btn ghost" type="button" data-again="${esc(g.w.id)}" data-vintage="${esc(v.vintage)}">+ Rate this vintage again</button>
               </div>` : ""}`;
           }).join("")}
           <button class="vrow" type="button" data-again="${esc(g.w.id)}" style="color:var(--accent);grid-template-columns:1fr"><span>+ Add another vintage</span></button>
@@ -402,15 +404,15 @@
     for (const w of wines.values()) if (wineKey(w.producer, w.name) === k) return w;
     return null;
   }
-  function vintageCount(wid) {
-    return new Set([...tastings.values()].filter(t => t.wineId === wid).map(t => String(t.vintage))).size;
-  }
   function onWineInput() {
     updateNameList();
     const w = findWine($("f-producer").value, $("f-name").value);
     if (w && $("f-producer").value && $("f-name").value) {
-      const n = vintageCount(w.id);
-      $("f-match").textContent = `Already in the list (${n} vintage${n === 1 ? "" : "s"}). This rating will be grouped with it.`;
+      const vintage = $("f-nv").checked ? "NV" : $("f-vintage").value.trim();
+      const repeat = [...tastings.values()].some(t => t.wineId === w.id && String(t.vintage) === vintage);
+      $("f-match").textContent = repeat
+        ? "This rating counts toward the average for this vintage."
+        : "This tasting will be grouped with the other vintages of this wine.";
       if (!$("f-region").value) $("f-region").value = w.region || "";
       if (!$("f-grape").value) $("f-grape").value = w.grape || "";
     } else {
@@ -535,10 +537,27 @@
   $("f-name").addEventListener("input", onWineInput);
   $("f-rating").addEventListener("input", (e) => syncRating(e.target));
   $("f-range").addEventListener("input", (e) => syncRating(e.target));
-  $("f-nv").addEventListener("change", (e) => { $("f-vintage").disabled = e.target.checked; if (e.target.checked) $("f-vintage").value = ""; });
+  $("f-vintage").addEventListener("input", onWineInput);
+  $("f-nv").addEventListener("change", (e) => {
+    $("f-vintage").disabled = e.target.checked;
+    if (e.target.checked) $("f-vintage").value = "";
+    onWineInput();
+  });
   $("q").addEventListener("input", render);
   $("sort").addEventListener("change", () => { try { localStorage.setItem("wine-sort", $("sort").value); } catch {} render(); });
   try { const s = localStorage.getItem("wine-sort"); if (s) $("sort").value = s; } catch {}
+
+  function toggleVintage(key) {
+    if (open.has(key)) {
+      open.delete(key);
+    } else {
+      open.add(key);
+      const [wineId, vintage] = key.split("|");
+      const wine = wines.get(wineId);
+      if (wine) void searchDrinkingWindow(wine, vintage);
+    }
+    render();
+  }
 
   $("list").addEventListener("click", (e) => {
     const ed = e.target.closest("[data-edit]");
@@ -546,16 +565,14 @@
     const tg = e.target.closest("[data-toggle]");
     if (ed) return openForm({ tasting: tastings.get(ed.dataset.edit) });
     if (ag) return openForm({ wineId: ag.dataset.again, vintage: ag.dataset.vintage || null });
-    if (tg) { const k = tg.dataset.toggle; open.has(k) ? open.delete(k) : open.add(k); render(); }
+    if (tg) toggleVintage(tg.dataset.toggle);
   });
   $("list").addEventListener("keydown", (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
     const tg = e.target.closest("[data-toggle]");
     if (!tg || tg.classList.contains("vrow")) return;
     e.preventDefault();
-    const k = tg.dataset.toggle;
-    open.has(k) ? open.delete(k) : open.add(k);
-    render();
+    toggleVintage(tg.dataset.toggle);
   });
 
   // Pick up friends' changes when the app comes back to the foreground, and every minute while open.
