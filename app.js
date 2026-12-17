@@ -198,6 +198,8 @@
   let tastings = new Map();   // id -> {id, wineId, vintage, rating, price, createdAt}
   let loaded = false;
   const open = new Set();
+  const windowResults = new Map();
+  const activeLookups = new Set();
   let editing = null;
 
   function setStatus(msg, err) {
@@ -215,13 +217,18 @@
   });
 
   async function load() {
-    const [w, t] = await Promise.all([
+    const [w, t, windows] = await Promise.all([
       sb.from("wines").select("*"),
       sb.from("tastings").select("*"),
+      sb.from("drinking_windows").select("wine_id,vintage,status,sources"),
     ]);
     if (w.error || t.error) throw (w.error || t.error);
     wines = new Map(w.data.map(r => [r.id, toWine(r)]));
     tastings = new Map(t.data.map(r => [r.id, toTasting(r)]));
+    for (const row of windows.data || []) {
+      const key = row.wine_id + "|" + row.vintage;
+      if (!activeLookups.has(key)) windowResults.set(key, row);
+    }
     loaded = true;
     render();
   }
@@ -229,6 +236,32 @@
   async function refresh() {
     try { await load(); }
     catch { setStatus(loaded ? "Couldn't refresh. Showing the last loaded list." : "Couldn't load wines. Check your connection and reopen the app.", true); }
+  }
+
+  async function searchDrinkingWindow(wine, vintage) {
+    const key = wine.id + "|" + vintage;
+    if (vintage === "NV" || publishedCellarSources(wine, vintage).length ||
+        windowResults.get(key)?.status === "found" || activeLookups.has(key)) return;
+    activeLookups.add(key);
+    try {
+      const { data, error } = await sb.functions.invoke("drinking-window", {
+        body: { wineId: wine.id, vintage },
+      });
+      windowResults.set(key, error || !data ? { status: "unavailable" } : data);
+    } catch {
+      windowResults.set(key, { status: "unavailable" });
+    } finally {
+      activeLookups.delete(key);
+      render();
+    }
+  }
+
+  function drinkingWindowStatus(key) {
+    if (activeLookups.has(key)) return "Looking for published sources…";
+    const status = windowResults.get(key)?.status;
+    if (status === "searching") return "Source lookup in progress. Reopen the app to check again.";
+    if (status === "unavailable") return "Automatic lookup is unavailable. You can search using the links below.";
+    return "No published drinking window found for this vintage.";
   }
 
   // ---------- grouping ----------
@@ -308,6 +341,11 @@
             const key = g.w.id + "|" + v.vintage;
             const isOpen = open.has(key);
             const vb = band(v.avg);
+            const sources = [...publishedCellarSources(g.w, v.vintage)];
+            if (!sources.length) {
+              sources.push(...(windowResults.get(key)?.sources || [])
+                .filter(source => /^https:\/\//i.test(source.url)));
+            }
             const sub = [v.list.length > 1 ? `${v.list.length} tastings` : "1 tasting", v.lastPrice].filter(Boolean).join(" · ");
             return `<button class="vrow" type="button" data-toggle="${esc(key)}" aria-expanded="${isOpen}">
                 <span class="yr num">${esc(v.vintage)}</span>
@@ -319,12 +357,12 @@
               ${isOpen ? `<div class="tastings">
                 <aside class="cellar-note">
                   <div class="cellar-head"><b>Drinking window</b></div>
-                  ${publishedCellarSources(g.w, v.vintage).map(s => `
+                  ${sources.map(s => `
                     <div class="cellar-links">
                       <strong>${esc(s.guidance)}</strong>
                       <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>
                       <span>${esc(s.kind)}</span>
-                    </div>`).join("") || `<p class="cellar-warning">No verified guidance for this vintage yet.</p>`}
+                    </div>`).join("") || `<p class="cellar-warning" role="status">${esc(drinkingWindowStatus(key))}</p>`}
                   <div class="cellar-links source-checks"><span>Look up this wine:</span>${researchLinks(g.w, v.vintage).map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>`).join("")}</div>
                 </aside>
                 ${v.list.map(t => `
@@ -451,6 +489,7 @@
       if (oldWineId) await removeWineIfEmpty(oldWineId, editing);
       open.add(w.id + "|" + vintage);
       dlg.close();
+      void searchDrinkingWindow(w, vintage);
       await refresh();
     } catch {
       err("Couldn't save. Check your connection and try again.");
