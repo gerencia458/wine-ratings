@@ -42,7 +42,8 @@ body {
   font-family: var(--font-body); font-size: 16px; line-height: 1.45;
   -webkit-font-smoothing: antialiased;
 }
-.wrap { max-width: 760px; margin: 0 auto; padding: 20px max(16px, env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); display: grid; gap: 18px; }
+.wrap { width: 100%; max-width: 760px; margin: 0 auto; padding: 20px max(16px, env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.wrap > *, .row2 > *, .wine-head > *, .vrow > * { min-width: 0; }
 h1, h2 { font-family: var(--font-display); font-weight: 600; margin: 0; text-wrap: balance; }
 h1 { font-size: 2.1rem; line-height: 1.05; letter-spacing: .005em; }
 .num { font-variant-numeric: tabular-nums; }
@@ -57,7 +58,7 @@ h1 { font-size: 2.1rem; line-height: 1.05; letter-spacing: .005em; }
 .hero h1 { font-size: 2.6rem; text-shadow: 0 2px 18px rgb(0 0 0 / .6); }
 .hero p { margin: 4px 0 0; color: #d9cfd2; font-size: .9rem; text-shadow: 0 1px 8px rgb(0 0 0 / .7); }
 .strip {
-  display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory;
+  display: flex; min-width: 0; overflow-x: auto; gap: 8px; scroll-snap-type: x mandatory;
   margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none;
 }
 .strip::-webkit-scrollbar { display: none; }
@@ -202,7 +203,7 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
 [hidden] { display:none !important; }
 @media (max-width: 600px) {
   .wrap { gap:12px; padding-inline:12px; }
-  .hero { min-height:118px; margin-inline:-12px; padding:12px; }
+  .hero { min-height:calc(118px + env(safe-area-inset-top)); margin-inline:-12px; padding:calc(12px + env(safe-area-inset-top)) 12px 12px; }
   .hero h1 { font-size:1.75rem; }
   .hero p { font-size:.78rem; }
   .strip { margin-inline:-12px; padding-inline:12px; }
@@ -361,10 +362,23 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
 
 <script src="supabase.min.js"></script>
 <script src="config.js?v=1"></script>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 <script>
 if ("serviceWorker" in navigator) {
-  addEventListener("load", () => navigator.serviceWorker.register("sw.js?v=10", { updateViaCache: "none" }).catch(() => {}));
+  const serviceWorker = navigator.serviceWorker;
+  let controller = serviceWorker.controller;
+  serviceWorker.addEventListener("controllerchange", () => {
+    const previous = controller;
+    controller = serviceWorker.controller;
+    if (previous && previous.scriptURL === controller?.scriptURL &&
+        !document.querySelector("dialog[open]") && !document.getElementById("research-view").matches(":not([hidden])")) {
+      location.reload();
+    }
+  });
+  const registration = serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => null);
+  document.addEventListener("visibilitychange", async () => {
+    if (!document.hidden) (await registration)?.update().catch(() => {});
+  });
 }
 </script>
 </body>
