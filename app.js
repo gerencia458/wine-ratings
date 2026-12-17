@@ -370,12 +370,16 @@
     const producer = $("r-producer").value.trim();
     const name = $("r-wine").value.trim();
     const vintage = $("r-vintage").value.trim().toUpperCase();
-    if (!producer || !name || (vintage !== "NV" && (!/^\d{4}$/.test(vintage) || Number(vintage) < 1900 || Number(vintage) > thisYear + 1))) {
-      $("research-result").textContent = "Enter a producer, wine, and valid vintage (or NV).";
+    if (!name || (vintage !== "NV" && (!/^\d{4}$/.test(vintage) || Number(vintage) < 1900 || Number(vintage) > thisYear + 1))) {
+      $("research-result").textContent = "Enter a wine name and a valid vintage (or NV).";
       return;
     }
-    const saved = findWine(producer, name);
-    const wine = { ...saved, producer, name, type: $("r-type").value || saved?.type };
+    const matches = [...wines.values()].filter(wine => norm(wine.name) === norm(name));
+    const vintageMatches = matches.filter(wine => [...tastings.values()].some(t => t.wineId === wine.id && String(t.vintage) === vintage));
+    const saved = producer ? findWine(producer, name)
+      : vintageMatches.length === 1 ? vintageMatches[0]
+      : matches.length === 1 ? matches[0] : null;
+    const wine = { ...saved, producer: producer || saved?.producer || "", name, type: $("r-type").value || saved?.type };
     const sources = savedSources(wine, vintage);
     const show = (results, status) => {
       $("research-result").innerHTML = `<h2>${esc(name)} · ${esc(vintage)}</h2>${windowCard(wine, vintage, results, status)}`;
@@ -384,7 +388,7 @@
     $("r-submit").disabled = true;
     show([], "Looking for published sources…");
     try {
-      const { data, error } = await sb.functions.invoke("drinking-window", { body: { producer, name, vintage } });
+      const { data, error } = await sb.functions.invoke("drinking-window", { body: { producer: wine.producer, name, vintage } });
       if (error) throw error;
       show(data?.sources || [], data?.status === "searching" ? "A search is already in progress. Try again in a moment." : data?.sources?.length ? "" : "No published window found.");
     } catch {

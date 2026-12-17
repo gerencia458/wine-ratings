@@ -200,6 +200,34 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
 .filter-options input { width:auto; }
 #research-view { margin:16px 0; }
 [hidden] { display:none !important; }
+@media (max-width: 600px) {
+  .wrap { gap:12px; padding-inline:12px; }
+  .hero { min-height:118px; margin-inline:-12px; padding:12px; }
+  .hero h1 { font-size:1.75rem; }
+  .hero p { font-size:.78rem; }
+  .strip { margin-inline:-12px; padding-inline:12px; }
+  .strip img { height:74px; }
+  .view-tabs,.filter-bar { gap:6px; margin:8px 0; }
+  .filter-bar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .filter-bar details:nth-of-type(even) .filter-options { left:auto; right:0; }
+  .filter-bar summary,.view-tabs .btn { min-height:44px; padding:10px; }
+  .tools { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; }
+  .tools :is(input,select), .field :is(input,select) { min-width:0; font-size:16px; padding:7px 8px; }
+  .tools select { max-width:138px; }
+  .stat { padding:7px 8px; }
+  .list { gap:8px; margin-top:8px; }
+  .wine-head { grid-template-columns:minmax(0,1fr) auto; gap:8px; }
+  .wine-head h2 { font-size:1.14rem; overflow-wrap:anywhere; }
+  .vrow { grid-template-columns:3.05rem minmax(0,1fr) auto auto; gap:5px; min-height:44px; padding:6px 9px; }
+  .vrow .sub { display:block; font-size:.72rem; }
+  .chev { font-size:.68rem; }
+  .tastings { padding:5px 9px 8px; }
+  .cellar-note { margin:5px 0 8px; padding:8px 9px; }
+  .cellar-links { gap:4px; margin-top:5px; overflow-wrap:anywhere; }
+  .fab { right:10px; bottom:calc(10px + env(safe-area-inset-bottom)); padding:10px 14px; }
+  #research-view { margin:8px 0; }
+  #research-form { gap:10px; padding:4px 0 8px; }
+}
 </style>
 </head>
 <body>
@@ -218,14 +246,17 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
   <section id="research-view" role="tabpanel" aria-labelledby="research-tab" hidden>
     <form id="research-form" class="sheet">
       <div class="row2">
-        <div class="field"><label for="r-producer">Producer</label><input id="r-producer" list="dl-producers" required maxlength="150"></div>
         <div class="field"><label for="r-wine">Wine</label><input id="r-wine" list="dl-research-wines" required maxlength="150"></div>
-      </div>
-      <div class="row2">
         <div class="field"><label for="r-vintage">Vintage</label><input id="r-vintage" inputmode="numeric" pattern="[0-9]{4}|[Nn][Vv]" required maxlength="4" placeholder="2018 or NV"></div>
-        <div class="field"><label for="r-type">Wine type (optional)</label><select id="r-type"></select></div>
       </div>
       <button class="btn primary" id="r-submit">Find drinking window</button>
+      <details>
+      <summary>Optional search details</summary>
+      <div class="row2">
+        <div class="field"><label for="r-producer">Producer (optional)</label><input id="r-producer" list="dl-producers" maxlength="150"></div>
+        <div class="field"><label for="r-type">Wine type (optional)</label><select id="r-type"></select></div>
+      </div>
+      </details>
     </form>
     <div id="research-result" aria-live="polite"></div>
   </section>
@@ -330,10 +361,10 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
 
 <script src="supabase.min.js"></script>
 <script src="config.js?v=1"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 <script>
 if ("serviceWorker" in navigator) {
-  addEventListener("load", () => navigator.serviceWorker.register("sw.js?v=9", { updateViaCache: "none" }).catch(() => {}));
+  addEventListener("load", () => navigator.serviceWorker.register("sw.js?v=10", { updateViaCache: "none" }).catch(() => {}));
 }
 </script>
 </body>
