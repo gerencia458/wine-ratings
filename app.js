@@ -181,6 +181,48 @@
     return cellarSources[`${cellarAliases[key] || key}|${vintage}`] || [];
   }
 
+  const wineTypes = ["Red", "White", "Rosé", "Sparkling", "Orange", "Dessert", "Fortified"];
+  const wineFilters = { region: new Set(), vintage: new Set(), country: new Set(), type: new Set() };
+  const regionCountries = [
+    [/rioja|ribera del duero|sardon de duero|castilla y leon|gredos|vinos de madrid|toro|navarra|priorat|rias baixas/, "Spain"],
+    [/napa|sonoma|california|oregon|washington/, "United States"],
+    [/bordeaux|bourgogne|burgundy|champagne|rhone|loire|alsace/, "France"],
+    [/toscana|tuscany|piemonte|piedmont|veneto|sicily|sicilia/, "Italy"],
+    [/mendoza|uco|salta/, "Argentina"],
+    [/maipo|colchagua|casablanca valley/, "Chile"],
+  ];
+
+  function countryFor(wine) {
+    if (wine.country) return wine.country;
+    const region = norm(wine.region);
+    return regionCountries.find(([pattern]) => pattern.test(region))?.[1] || "";
+  }
+
+  function typeFor(wine) {
+    if (wine.type) return wine.type;
+    const text = norm([wine.name, wine.grape, wine.region].join(" "));
+    if (/champagne|cava|prosecco|sparkling|espumoso/.test(text)) return "Sparkling";
+    if (/rosado|rosato|\brose\b/.test(text)) return "Rosé";
+    if (/tinto|cabernet sauvignon|tempranillo|garnacha tinta|\bgarnacha\b|merlot|malbec|pinot noir|syrah|nebbiolo|sangiovese/.test(text)) return "Red";
+    if (/blanco|white|chardonnay|sauvignon blanc|riesling|albarino|verdejo|viura|chenin/.test(text)) return "White";
+    return "";
+  }
+
+  function estimatedWindow(wine, vintage) {
+    if (vintage === "NV") return { range: `${thisYear}–${thisYear + 2}`, basis: "Based on the current year. The release year and storage history are unknown." };
+    const text = norm([wine.grape, wine.name, wine.region].join(" "));
+    const type = typeFor(wine);
+    let ages = [2, 7];
+    let basis = "a general wine profile";
+    if (type === "Rosé") { ages = [0, 4]; basis = "a rosé wine profile"; }
+    else if (type === "Sparkling") { ages = [1, 8]; basis = "a sparkling wine profile"; }
+    else if (type === "Dessert" || type === "Fortified") { ages = [4, 18]; basis = "a dessert or fortified wine profile"; }
+    else if (/cabernet sauvignon|nebbiolo|barolo|barbaresco|tannat/.test(text)) { ages = [6, 15]; basis = "a structured red wine profile"; }
+    else if (type === "Red" || /toro|ribera del duero|rioja/.test(text)) { ages = [3, 10]; basis = "a red wine profile"; }
+    else if (type === "White") { ages = [1, 6]; basis = "a white wine profile"; }
+    return { range: ages.map(age => Number(vintage) + age).join("–"), basis: `Based on the vintage and ${basis}. Assumes sound storage.` };
+  }
+
   function researchLinks(wine, vintage) {
     const query = `${wine.producer} ${wine.name} ${vintage === "NV" ? "non-vintage" : vintage}`;
     const q = encodeURIComponent(query);
@@ -210,7 +252,7 @@
   }
 
   // ---------- data ----------
-  const toWine = (r) => ({ id: r.id, producer: r.producer, name: r.name, region: r.region || "", grape: r.grape || "" });
+  const toWine = (r) => ({ id: r.id, producer: r.producer, name: r.name, region: r.region || "", grape: r.grape || "", country: r.country || "", type: r.wine_type || "" });
   const toTasting = (r) => ({
     id: r.id, wineId: r.wine_id, rating: r.rating, price: r.price,
     vintage: /^\d{4}$/.test(r.vintage) ? Number(r.vintage) : r.vintage,
@@ -266,6 +308,92 @@
     return "No published drinking window found for this vintage.";
   }
 
+  function savedSources(wine, vintage) {
+    const curated = publishedCellarSources(wine, vintage);
+    return curated.length ? curated : windowResults.get(wine.id + "|" + vintage)?.sources || [];
+  }
+
+  function windowCard(wine, vintage, sources, status = "") {
+    const rows = sources.filter(source => /^https:\/\//i.test(source.url));
+    const estimate = estimatedWindow(wine, vintage);
+    const hasRange = rows.some(source => /\b(?:19|20)\d{2}\s*[-–—]\s*(?:19|20)\d{2}\b/.test(source.guidance));
+    return `<aside class="cellar-note">
+      <div class="cellar-head"><b>Drinking window</b></div>
+      ${rows.map(source => `<div class="cellar-links">
+        <strong>${esc(source.guidance)}</strong>
+        <a href="${esc(source.url)}" target="_blank" rel="noopener">${esc(source.name)}</a>
+        <span>${esc(source.kind)}</span>
+      </div>`).join("")}
+      ${hasRange ? "" : `<p><strong>${esc(estimate.range)}</strong> · Estimación de la app</p>
+        <p class="cellar-basis">${esc(estimate.basis)}</p>`}
+      ${status && !hasRange ? `<p class="cellar-warning" role="status">${esc(status)}</p>` : ""}
+      <div class="cellar-links source-checks"><span>Look up this wine:</span>${researchLinks(wine, vintage).map(source => `<a href="${esc(source.url)}" target="_blank" rel="noopener">${esc(source.name)}</a>`).join("")}</div>
+    </aside>`;
+  }
+
+  function renderFilters(groups) {
+    const options = {
+      region: groups.map(g => g.w.region),
+      vintage: groups.flatMap(g => g.vintages.map(v => v.vintage)),
+      country: groups.map(g => countryFor(g.w)),
+      type: groups.map(g => typeFor(g.w)),
+    };
+    const expanded = new Set([...$("filters").querySelectorAll("details[open]")].map(el => el.dataset.filter));
+    $("filters").innerHTML = Object.entries({ region: "Region", vintage: "Vintage", country: "Country", type: "Wine type" })
+      .map(([key, label]) => {
+        const values = [...new Set(options[key].map(v => v || "Unspecified"))].sort(key === "vintage"
+          ? (a, b) => b.localeCompare(a) : (a, b) => a.localeCompare(b));
+        const selected = wineFilters[key];
+        return `<details data-filter="${key}" ${expanded.has(key) ? "open" : ""}>
+          <summary class="btn">${label}${selected.size ? ` (${selected.size})` : ""}</summary>
+          <div class="filter-options">${values.map(value => `<label><input type="checkbox" value="${esc(value)}" ${selected.has(value) ? "checked" : ""}> ${esc(value)}</label>`).join("") || "No options yet"}</div>
+        </details>`;
+      }).join("") + (Object.values(wineFilters).some(filter => filter.size) ? '<button class="btn" type="button" id="clear-filters">Clear filters</button>' : "");
+  }
+
+  function filteredGroups(groups) {
+    const match = (key, value) => !wineFilters[key].size || wineFilters[key].has(value || "Unspecified");
+    return groups.flatMap(g => {
+      if (!match("region", g.w.region) || !match("country", countryFor(g.w)) || !match("type", typeFor(g.w))) return [];
+      if (!wineFilters.vintage.size) return [g];
+      const vintages = g.vintages.filter(v => match("vintage", v.vintage));
+      if (!vintages.length) return [];
+      const ratings = vintages.flatMap(v => v.list.map(t => t.rating));
+      const best = vintages.reduce((a, b) => b.avg > a.avg ? b : a);
+      return [{ ...g, vintages, avg: avg(ratings), count: ratings.length, best,
+        latest: Math.max(...vintages.flatMap(v => v.list.map(t => t.createdAt))) }];
+    });
+  }
+
+  async function findResearchWindow(event) {
+    event.preventDefault();
+    const producer = $("r-producer").value.trim();
+    const name = $("r-wine").value.trim();
+    const vintage = $("r-vintage").value.trim().toUpperCase();
+    if (!producer || !name || (vintage !== "NV" && (!/^\d{4}$/.test(vintage) || Number(vintage) < 1900 || Number(vintage) > thisYear + 1))) {
+      $("research-result").textContent = "Enter a producer, wine, and valid vintage (or NV).";
+      return;
+    }
+    const saved = findWine(producer, name);
+    const wine = { ...saved, producer, name, type: $("r-type").value || saved?.type };
+    const sources = savedSources(wine, vintage);
+    const show = (results, status) => {
+      $("research-result").innerHTML = `<h2>${esc(name)} · ${esc(vintage)}</h2>${windowCard(wine, vintage, results, status)}`;
+    };
+    if (sources.length || vintage === "NV") return show(sources, "");
+    $("r-submit").disabled = true;
+    show([], "Looking for published sources…");
+    try {
+      const { data, error } = await sb.functions.invoke("drinking-window", { body: { producer, name, vintage } });
+      if (error) throw error;
+      show(data?.sources || [], data?.status === "searching" ? "A search is already in progress. Try again in a moment." : data?.sources?.length ? "" : "No published window found.");
+    } catch {
+      show([], "Source lookup is temporarily unavailable.");
+    } finally {
+      $("r-submit").disabled = false;
+    }
+  }
+
   // ---------- grouping ----------
   function grouped() {
     const byWine = new Map();
@@ -304,8 +432,9 @@
     fillDatalists();
 
     const q = norm($("q").value);
-    let shown = groups;
-    if (q) shown = groups.filter(g => norm([g.w.producer, g.w.name, g.w.region, g.w.grape, ...g.vintages.map(v => v.vintage)].join(" ")).includes(q));
+    renderFilters(groups);
+    let shown = filteredGroups(groups);
+    if (q) shown = shown.filter(g => norm([g.w.producer, g.w.name, g.w.region, g.w.grape, countryFor(g.w), typeFor(g.w), ...g.vintages.map(v => v.vintage)].join(" ")).includes(q));
     const s = $("sort").value;
     shown.sort(s === "recent" ? (a, b) => b.latest - a.latest
       : s === "name" ? (a, b) => norm(a.w.producer).localeCompare(norm(b.w.producer)) || norm(a.w.name).localeCompare(norm(b.w.name))
@@ -313,13 +442,13 @@
 
     if (loaded) {
       if (!groups.length) setStatus("No wines yet. Tap “+ Add wine” to log your first bottle.");
-      else if (!shown.length) setStatus("No wines match “" + $("q").value + "”.");
+      else if (!shown.length) setStatus("No wines match your search and filters.");
       else setStatus("");
     }
 
     $("list").innerHTML = shown.map(g => {
       const b = band(g.avg);
-      const metaBits = [g.w.region, g.w.grape].filter(Boolean).map(esc).join(" · ");
+      const metaBits = [g.w.region, countryFor(g.w), typeFor(g.w), g.w.grape].filter(Boolean).map(esc).join(" · ");
       const bestNote = g.vintages.length > 1 ? `Best: ${esc(g.best.vintage)} · ${fmtScore(+g.best.avg.toFixed(1))}` : "";
       const newestKey = g.w.id + "|" + g.vintages[0].vintage;
       const newestOpen = open.has(newestKey);
@@ -343,11 +472,7 @@
             const key = g.w.id + "|" + v.vintage;
             const isOpen = open.has(key);
             const vb = band(v.avg);
-            const sources = [...publishedCellarSources(g.w, v.vintage)];
-            if (!sources.length) {
-              sources.push(...(windowResults.get(key)?.sources || [])
-                .filter(source => /^https:\/\//i.test(source.url)));
-            }
+            const sources = savedSources(g.w, v.vintage);
             const sub = [v.list.length > 1 ? `Avg · ${v.list.length} tastings` : "1 tasting", v.lastPrice].filter(Boolean).join(" · ");
             return `<button class="vrow" type="button" data-toggle="${esc(key)}" aria-expanded="${isOpen}">
                 <span class="yr num">${esc(v.vintage)}</span>
@@ -358,16 +483,7 @@
               </button>
               ${isOpen ? `<div class="tastings">
                 <button class="btn ghost" type="button" data-again="${esc(g.w.id)}" data-vintage="${esc(v.vintage)}">+ Add tasting for ${esc(v.vintage)}</button>
-                <aside class="cellar-note">
-                  <div class="cellar-head"><b>Drinking window</b></div>
-                  ${sources.map(s => `
-                    <div class="cellar-links">
-                      <strong>${esc(s.guidance)}</strong>
-                      <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>
-                      <span>${esc(s.kind)}</span>
-                    </div>`).join("") || `<p class="cellar-warning" role="status">${esc(drinkingWindowStatus(key))}</p>`}
-                  <div class="cellar-links source-checks"><span>Look up this wine:</span>${researchLinks(g.w, v.vintage).map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>`).join("")}</div>
-                </aside>
+                ${windowCard(g.w, v.vintage, sources, sources.length ? "" : drinkingWindowStatus(key))}
                 ${v.list.map(t => `
                 <div class="tasting">
                   <span class="p num">${t.rating}</span>
@@ -389,6 +505,8 @@
     $("dl-producers").innerHTML = opt(uniq(ws.map(w => w.producer)));
     $("dl-regions").innerHTML = opt(uniq(ws.map(w => w.region)));
     $("dl-grapes").innerHTML = opt(uniq(ws.map(w => w.grape)));
+    $("dl-countries").innerHTML = opt(uniq(ws.map(countryFor)));
+    $("dl-research-wines").innerHTML = opt(uniq(ws.map(w => w.name)));
     updateNameList();
   }
   function updateNameList() {
@@ -433,6 +551,8 @@
     $("f-name").value = w ? w.name : "";
     $("f-region").value = w ? (w.region || "") : "";
     $("f-grape").value = w ? (w.grape || "") : "";
+    $("f-country").value = w ? countryFor(w) : "";
+    $("f-type").value = w ? typeFor(w) : "";
     const vin = tasting ? String(tasting.vintage) : vintage;
     $("f-nv").checked = vin === "NV";
     $("f-vintage").value = vin && vin !== "NV" ? vin : "";
@@ -452,6 +572,8 @@
     const name = $("f-name").value.trim();
     const region = $("f-region").value.trim();
     const grape = $("f-grape").value.trim();
+    const country = $("f-country").value.trim().replace(/\s+/g, " ");
+    const wineType = $("f-type").value;
     const nv = $("f-nv").checked;
     const vRaw = $("f-vintage").value.trim();
     const rating = Number($("f-rating").value);
@@ -470,11 +592,15 @@
     try {
       let w = findWine(producer, name);
       if (!w) {
-        const r = await sb.from("wines").insert({ producer, name, region, grape }).select().single();
+        const r = await sb.from("wines").insert({ producer, name, region, grape, country, wine_type: wineType }).select().single();
         if (r.error) throw r.error;
         w = toWine(r.data);
-      } else if ((region && region !== w.region) || (grape && grape !== w.grape)) {
-        const r = await sb.from("wines").update({ region: region || w.region, grape: grape || w.grape }).eq("id", w.id);
+      } else if ((region && region !== w.region) || (grape && grape !== w.grape) ||
+          (country && country !== w.country) || (wineType && wineType !== w.type)) {
+        const r = await sb.from("wines").update({
+          region: region || w.region, grape: grape || w.grape,
+          country: country || w.country, wine_type: wineType || w.type,
+        }).eq("id", w.id);
         if (r.error) throw r.error;
       }
       const body = { wine_id: w.id, vintage, rating, price };
@@ -529,6 +655,32 @@
   }
 
   // ---------- events ----------
+  for (const id of ["f-type", "r-type"]) {
+    $(id).innerHTML = '<option value="">Unspecified</option>' + wineTypes.map(type => `<option>${type}</option>`).join("");
+  }
+  function showView(research) {
+    $("collection-view").hidden = research;
+    $("research-view").hidden = !research;
+    $("add").hidden = research;
+    $("collection-tab").setAttribute("aria-selected", String(!research));
+    $("research-tab").setAttribute("aria-selected", String(research));
+  }
+  $("collection-tab").addEventListener("click", () => showView(false));
+  $("research-tab").addEventListener("click", () => showView(true));
+  $("research-form").addEventListener("submit", findResearchWindow);
+  $("filters").addEventListener("change", event => {
+    const checkbox = event.target.closest('input[type="checkbox"]');
+    if (!checkbox) return;
+    const filter = wineFilters[checkbox.closest("details").dataset.filter];
+    if (checkbox.checked) filter.add(checkbox.value);
+    else filter.delete(checkbox.value);
+    render();
+  });
+  $("filters").addEventListener("click", event => {
+    if (event.target.id !== "clear-filters") return;
+    Object.values(wineFilters).forEach(filter => filter.clear());
+    render();
+  });
   $("add").addEventListener("click", () => openForm());
   $("form").addEventListener("submit", save);
   $("f-cancel").addEventListener("click", () => dlg.close());

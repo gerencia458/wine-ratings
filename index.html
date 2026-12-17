@@ -189,6 +189,18 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
+<style>
+.view-tabs,.filter-bar { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+.view-tabs [aria-selected="true"] { border-color:var(--accent); color:var(--accent); }
+.filter-bar details { position:relative; }
+.filter-bar summary { cursor:pointer; }
+.filter-options { position:absolute; top:100%; left:0; z-index:5; min-width:150px; max-width: min(240px, 75vw); max-height:240px; overflow:auto; background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:8px; }
+.filter-bar details:nth-of-type(4) .filter-options { left:auto; right:0; }
+.filter-options label { display:flex; align-items:center; gap:6px; padding:4px; }
+.filter-options input { width:auto; }
+#research-view { margin:16px 0; }
+[hidden] { display:none !important; }
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -199,6 +211,25 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
     </div>
   </header>
 
+  <nav class="view-tabs" role="tablist" aria-label="Wine Ratings">
+    <button class="btn" id="collection-tab" type="button" role="tab" aria-controls="collection-view" aria-selected="true">Collection</button>
+    <button class="btn" id="research-tab" type="button" role="tab" aria-controls="research-view" aria-selected="false">Search</button>
+  </nav>
+  <section id="research-view" role="tabpanel" aria-labelledby="research-tab" hidden>
+    <form id="research-form" class="sheet">
+      <div class="row2">
+        <div class="field"><label for="r-producer">Producer</label><input id="r-producer" list="dl-producers" required maxlength="150"></div>
+        <div class="field"><label for="r-wine">Wine</label><input id="r-wine" list="dl-research-wines" required maxlength="150"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="r-vintage">Vintage</label><input id="r-vintage" inputmode="numeric" pattern="[0-9]{4}|[Nn][Vv]" required maxlength="4" placeholder="2018 or NV"></div>
+        <div class="field"><label for="r-type">Wine type (optional)</label><select id="r-type"></select></div>
+      </div>
+      <button class="btn primary" id="r-submit">Find drinking window</button>
+    </form>
+    <div id="research-result" aria-live="polite"></div>
+  </section>
+  <section id="collection-view" role="tabpanel" aria-labelledby="collection-tab">
   <div class="strip" aria-label="Photos">
     <img src="img/p02.jpg" alt="Case of Roda Reserva 2012" loading="lazy">
     <img src="img/p05.jpg" alt="Group in a barrel cellar" loading="lazy">
@@ -224,8 +255,10 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
     </select>
   </div>
 
+  <div class="filter-bar" id="filters" aria-label="Collection filters"></div>
   <div id="status" class="status">Loading your wines…</div>
   <div id="list" class="list"></div>
+  </section>
 </div>
 
 <button class="btn primary fab" id="add" type="button">+ Add wine</button>
@@ -242,6 +275,10 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
       <input id="f-name" list="dl-names" autocomplete="off" required placeholder="e.g. Prado Enea Gran Reserva">
     </div>
     <div class="hint" id="f-match" aria-live="polite"></div>
+    <div class="row2">
+      <div class="field"><label for="f-country">Country</label><input id="f-country" list="dl-countries" placeholder="e.g. Spain"></div>
+      <div class="field"><label for="f-type">Wine type</label><select id="f-type"></select></div>
+    </div>
     <div class="row2">
       <div class="field">
         <label for="f-region">Region</label>
@@ -288,13 +325,15 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
 <datalist id="dl-names"></datalist>
 <datalist id="dl-regions"></datalist>
 <datalist id="dl-grapes"></datalist>
+<datalist id="dl-countries"></datalist>
+<datalist id="dl-research-wines"></datalist>
 
 <script src="supabase.min.js"></script>
 <script src="config.js?v=1"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 <script>
 if ("serviceWorker" in navigator) {
-  addEventListener("load", () => navigator.serviceWorker.register("sw.js?v=8", { updateViaCache: "none" }).catch(() => {}));
+  addEventListener("load", () => navigator.serviceWorker.register("sw.js?v=9", { updateViaCache: "none" }).catch(() => {}));
 }
 </script>
 </body>

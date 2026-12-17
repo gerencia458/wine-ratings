@@ -1,5 +1,5 @@
-const CACHE = "wine-ratings-v8";
-const CORE = ["./", "./index.html", "./app.js?v=8", "./config.js?v=1", "./supabase.min.js", "./manifest.webmanifest"];
+const CACHE = "wine-ratings-v9";
+const CORE = ["./", "./index.html", "./app.js?v=9", "./config.js?v=1", "./supabase.min.js", "./manifest.webmanifest"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
