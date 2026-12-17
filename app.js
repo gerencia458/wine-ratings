@@ -22,6 +22,52 @@
 
   // Guidance published for the exact producer, wine and vintage.
   const cellarSources = {
+    "cain|cain five|2009": [
+      {
+        name: "Cain Vineyard & Winery", kind: "Producer",
+        guidance: "Ready at release in 2014, with at least a decade of aging potential",
+        url: "https://www.cainfive.com/wp-content/uploads/2021/08/2009_Cain_Five_factsheet.pdf",
+      },
+    ],
+    "cain|cain five|2010": [
+      {
+        name: "Cain Vineyard & Winery", kind: "Producer",
+        guidance: "Ready at release in 2015, with about 20 more years of aging potential",
+        url: "https://www.cainfive.com/wp-content/uploads/2021/08/2010_Cain_Five_factsheet.pdf",
+      },
+    ],
+    "cain|cain five|2011": [
+      {
+        name: "Decanter", kind: "Critic", guidance: "2017–2038",
+        url: "https://www.decanter.com/wine-reviews/usa/california/cain-vineyard-winery-spring-mountain-district-napa-18081/",
+      },
+    ],
+    "artadi|vina el pison|2016": [
+      {
+        name: "Joaquín Hidalgo · Vinous via FINE+RARE", kind: "Critic", guidance: "2024–2035",
+        url: "https://www.frw.co.uk/product/612ec280010000000003f497/2016-el-pison-artadi",
+      },
+      {
+        name: "Luis Gutiérrez · Wine Advocate via FINE+RARE", kind: "Critic", guidance: "2020–2032",
+        url: "https://www.frw.co.uk/product/612ec280010000000003f497/2016-el-pison-artadi",
+      },
+    ],
+    "artadi|vina el pison|2020": [
+      {
+        name: "Luis Gutiérrez · Wine Advocate via FINE+RARE", kind: "Critic", guidance: "2023–2032",
+        url: "https://www.frw.co.uk/product/612ec2800100000000059b53/2020-el-pison-artadi",
+      },
+    ],
+    "artadi|vina el pison|2022": [
+      {
+        name: "Luis Gutiérrez · Wine Advocate via Berry Bros. & Rudd", kind: "Critic", guidance: "2025–2040",
+        url: "https://www.bbr.com/products-20228019846-2022-vina-el-pison-artadi-rioja-spain",
+      },
+      {
+        name: "Berry Bros. & Rudd", kind: "Retailer", guidance: "2031–2056",
+        url: "https://www.bbr.com/products-20228019846-2022-vina-el-pison-artadi-rioja-spain",
+      },
+    ],
     "artadi|vina de gain|2019": [
       {
         name: "Winebuyers", kind: "Retailer", guidance: "2022–2026",
@@ -121,6 +167,9 @@
   };
 
   const cellarAliases = {
+    "cain vineyard & winery|cain five": "cain|cain five",
+    "artadi|vina pison": "artadi|vina el pison",
+    "artadi|el pison": "artadi|vina el pison",
     "valduero|valduero 6": "bodegas valduero|valduero 6 anos reserva premium",
     "roda|roda 1": "bodegas roda|roda i reserva",
     "la horra|corimbo 1": "bodegas la horra|corimbo i",
@@ -133,12 +182,14 @@
   }
 
   function researchLinks(wine, vintage) {
-    const q = encodeURIComponent(`${wine.producer} ${wine.name} ${vintage}`);
+    const query = `${wine.producer} ${wine.name} ${vintage === "NV" ? "non-vintage" : vintage}`;
+    const q = encodeURIComponent(query);
     return [
       { name: "CellarTracker", url: `https://www.cellartracker.com/search.asp?szSearch=${q}` },
       { name: "Wine-Searcher", url: `https://www.wine-searcher.com/find/${q}` },
       { name: "Vivino", url: `https://www.vivino.com/search/wines?q=${q}` },
       { name: "InVintory", url: "https://app.invintory.com/" },
+      { name: "Critics, producers and merchants", url: `https://www.google.com/search?q=${encodeURIComponent(query + " drinking window drink dates guarda")}` },
     ];
   }
 
