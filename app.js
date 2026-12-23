@@ -126,6 +126,10 @@
     ],
     "bodegas la horra|corimbo i|2018": [
       {
+        name: "La Buena Vida", kind: "Retailer", guidance: "2029–2031", phase: "peak",
+        url: "https://www.labuenavida.be/en/bodegas-la-horra-roda-corimbo/corimbo-i-reserva/p8413",
+      },
+      {
         name: "Vinous", kind: "Critic", guidance: "2025–2038",
         url: "https://vinous.com/wines/bodegas-la-horra-corimbo-i/2018",
       },
@@ -313,21 +317,41 @@
     return curated.length ? curated : windowResults.get(wine.id + "|" + vintage)?.sources || [];
   }
 
+  function yearRange(guidance) {
+    const years = String(guidance).match(/\b(\d{4})\s*[-–—]\s*(\d{4})\b/);
+    return years && Number(years[1]) <= Number(years[2]) ? [Number(years[1]), Number(years[2])] : null;
+  }
+
   function windowCard(wine, vintage, sources, status = "") {
     const rows = sources.filter(source => /^https:\/\//i.test(source.url));
     const estimate = estimatedWindow(wine, vintage);
-    const hasRange = rows.some(source => /\b(?:19|20)\d{2}\s*[-–—]\s*(?:19|20)\d{2}\b/.test(source.guidance));
+    const windowSource = rows.find(source => source.phase !== "peak" && yearRange(source.guidance));
+    const peakSource = rows.find(source => source.phase === "peak" && yearRange(source.guidance));
+    const [start, end] = yearRange(windowSource?.guidance || estimate.range);
+    const trim = Math.floor((end - start) / 4);
+    const peak = peakSource?.guidance || `${start + trim}–${end - trim}`;
+    const [peakStart, peakEnd] = yearRange(peak);
+    let advice = "Puedes abrirlo hoy.";
+    if (thisYear < start) advice = `Conviene guardarlo hasta ${start}.`;
+    else if (thisYear > end) advice = "Ábrelo pronto. Ya pasó su ventana orientativa.";
+    else if (thisYear < peakStart) advice = `Puedes abrirlo hoy. Para probarlo en su mejor momento, espera hasta ${peakStart}.`;
+    else if (thisYear <= peakEnd) advice = "Puedes abrirlo hoy. Está en su mejor momento.";
     return `<aside class="cellar-note">
-      <div class="cellar-head"><b>Drinking window</b></div>
+      <div class="cellar-head"><b>¿Abrir hoy o guardar?</b></div>
+      <p>${esc(advice)}</p>
+      <p>Ventana de consumo · <strong>${start}–${end}</strong> · ${windowSource ? esc(windowSource.name) : "Estimación de la app"}</p>
+      <p>Mejor momento · <strong>${esc(peak)}</strong> · ${peakSource ? esc(peakSource.name) : "Estimación de la app"}</p>
+      ${!windowSource ? `<p class="cellar-basis">${esc(estimate.basis)}</p>` : ""}
+      ${status && !windowSource ? `<p class="cellar-warning" role="status">${esc(status)}</p>` : ""}
+      <details class="cellar-sources"><summary>Fuentes y otras ventanas</summary>
       ${rows.map(source => `<div class="cellar-links">
+        ${source.phase === "peak" ? "<span>Mejor momento</span>" : ""}
         <strong>${esc(source.guidance)}</strong>
         <a href="${esc(source.url)}" target="_blank" rel="noopener">${esc(source.name)}</a>
         <span>${esc(source.kind)}</span>
       </div>`).join("")}
-      ${hasRange ? "" : `<p><strong>${esc(estimate.range)}</strong> · Estimación de la app</p>
-        <p class="cellar-basis">${esc(estimate.basis)}</p>`}
-      ${status && !hasRange ? `<p class="cellar-warning" role="status">${esc(status)}</p>` : ""}
       <div class="cellar-links source-checks"><span>Look up this wine:</span>${researchLinks(wine, vintage).map(source => `<a href="${esc(source.url)}" target="_blank" rel="noopener">${esc(source.name)}</a>`).join("")}</div>
+      </details>
     </aside>`;
   }
 
