@@ -322,7 +322,7 @@
     return years && Number(years[1]) <= Number(years[2]) ? [Number(years[1]), Number(years[2])] : null;
   }
 
-  function windowCard(wine, vintage, sources, status = "") {
+  function drinkingPlan(wine, vintage, sources) {
     const rows = sources.filter(source => /^https:\/\//i.test(source.url));
     const estimate = estimatedWindow(wine, vintage);
     const windowSource = rows.find(source => source.phase !== "peak" && yearRange(source.guidance));
@@ -336,6 +336,11 @@
     else if (thisYear > end) advice = "Ábrelo pronto. Ya pasó su ventana orientativa.";
     else if (thisYear < peakStart) advice = `Puedes abrirlo hoy. Para probarlo en su mejor momento, espera hasta ${peakStart}.`;
     else if (thisYear <= peakEnd) advice = "Puedes abrirlo hoy. Está en su mejor momento.";
+    return { rows, estimate, windowSource, peakSource, start, end, peak, advice };
+  }
+
+  function windowCard(wine, vintage, sources, status = "") {
+    const { rows, estimate, windowSource, peakSource, start, end, peak, advice } = drinkingPlan(wine, vintage, sources);
     return `<aside class="cellar-note">
       <div class="cellar-head"><b>¿Abrir hoy o guardar?</b></div>
       <p>${esc(advice)}</p>
@@ -501,6 +506,7 @@
             const isOpen = open.has(key);
             const vb = band(v.avg);
             const sources = savedSources(g.w, v.vintage);
+            const plan = drinkingPlan(g.w, v.vintage, sources);
             const sub = [v.list.length > 1 ? `Avg · ${v.list.length} tastings` : "1 tasting", v.lastPrice].filter(Boolean).join(" · ");
             return `<button class="vrow" type="button" data-toggle="${esc(key)}" aria-expanded="${isOpen}">
                 <span class="yr num">${esc(v.vintage)}</span>
@@ -508,6 +514,11 @@
                   <div class="bar" aria-hidden="true"><i style="width:${Math.max(0, (v.avg - 50) * 2)}%"></i></div></span>
                 <span class="pts num">${fmtScore(+v.avg.toFixed(1))}</span>
                 <span class="chev" aria-hidden="true">Aging details ›</span>
+                ${isOpen ? "" : `<span class="vintage-window">
+                  <strong>${esc(plan.advice)}</strong>
+                  <span>Ventana <b>${plan.start}–${plan.end}</b>${plan.windowSource ? "" : " · Estimación de la app"}</span>
+                  <span>Mejor momento <b>${esc(plan.peak)}</b>${plan.peakSource ? "" : " · Estimación de la app"}</span>
+                </span>`}
               </button>
               ${isOpen ? `<div class="tastings">
                 <button class="btn ghost" type="button" data-again="${esc(g.w.id)}" data-vintage="${esc(v.vintage)}">+ Add tasting for ${esc(v.vintage)}</button>

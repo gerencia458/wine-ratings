@@ -134,6 +134,9 @@ button { font: inherit; cursor: pointer; }
 .chev { color: var(--muted); transition: transform .15s; }
 .chev { font-size: .8rem; white-space: nowrap; }
 .vrow[aria-expanded="true"] .chev { color: var(--accent); }
+.vintage-window { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: .76rem; color: var(--muted); }
+.vintage-window strong { flex-basis: 100%; color: var(--ink); font-weight: 500; }
+.vintage-window b { color: var(--ink); }
 .tastings { background: color-mix(in srgb, var(--bg) 60%, var(--surface)); border-bottom: 1px solid var(--line); padding: 4px 16px 8px 90px; }
 .cellar-note { margin: 8px 0 12px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius: 10px; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
 .cellar-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 5px; }
@@ -362,7 +365,7 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
 
 <script src="supabase.min.js"></script>
 <script src="config.js?v=1"></script>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 <script>
 if ("serviceWorker" in navigator) {
   const serviceWorker = navigator.serviceWorker;
