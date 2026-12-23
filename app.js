@@ -287,17 +287,19 @@
 
   async function searchDrinkingWindow(wine, vintage) {
     const key = wine.id + "|" + vintage;
-    if (vintage === "NV" || publishedCellarSources(wine, vintage).length ||
-        windowResults.get(key)?.status === "found" || attemptedLookups.has(key)) return;
+    const sources = savedSources(wine, vintage);
+    if (vintage === "NV" || hasCompleteGuidance(sources) || attemptedLookups.has(key)) return;
     attemptedLookups.add(key);
     activeLookups.add(key);
     try {
-      const { data, error } = await sb.functions.invoke("drinking-window", {
-        body: { wineId: wine.id, vintage },
+      const body = sources.length ? { name: wine.name, producer: wine.producer, vintage } : { wineId: wine.id, vintage };
+      const { data, error } = await sb.functions.invoke("drinking-window", { body });
+      windowResults.set(key, {
+        status: error || !data ? "unavailable" : data.status,
+        sources: mergeSources(windowResults.get(key)?.sources || [], data?.sources || []),
       });
-      windowResults.set(key, error || !data ? { status: "unavailable" } : data);
     } catch {
-      windowResults.set(key, { status: "unavailable" });
+      windowResults.set(key, { ...windowResults.get(key), status: "unavailable" });
     } finally {
       activeLookups.delete(key);
       render();
@@ -313,8 +315,21 @@
   }
 
   function savedSources(wine, vintage) {
-    const curated = publishedCellarSources(wine, vintage);
-    return curated.length ? curated : windowResults.get(wine.id + "|" + vintage)?.sources || [];
+    return mergeSources(publishedCellarSources(wine, vintage), windowResults.get(wine.id + "|" + vintage)?.sources || []);
+  }
+
+  function mergeSources(existing, incoming) {
+    const unique = new Map();
+    for (const source of [...existing, ...incoming]) {
+      const key = JSON.stringify([source.url, source.guidance, source.phase || "window"]);
+      if (!unique.has(key)) unique.set(key, source);
+    }
+    return [...unique.values()];
+  }
+
+  function hasCompleteGuidance(sources) {
+    return sources.some(source => source.phase !== "peak" && yearRange(source.guidance)) &&
+      sources.some(source => source.phase === "peak" && yearRange(source.guidance));
   }
 
   function yearRange(guidance) {
@@ -344,10 +359,10 @@
     return `<aside class="cellar-note">
       <div class="cellar-head"><b>¿Abrir hoy o guardar?</b></div>
       <p>${esc(advice)}</p>
-      <p>Ventana de consumo · <strong>${start}–${end}</strong> · ${windowSource ? esc(windowSource.name) : "Estimación de la app"}</p>
-      <p>Mejor momento · <strong>${esc(peak)}</strong> · ${peakSource ? esc(peakSource.name) : "Estimación de la app"}</p>
+      <p>Ventana de consumo · <strong>${start}–${end}</strong> · ${windowSource ? sourceLink(windowSource) : "Estimación de la app"}</p>
+      <p>Mejor momento · <strong>${esc(peak)}</strong> · ${peakSource ? sourceLink(peakSource) : "Estimación de la app"}</p>
       ${!windowSource ? `<p class="cellar-basis">${esc(estimate.basis)}</p>` : ""}
-      ${status && !windowSource ? `<p class="cellar-warning" role="status">${esc(status)}</p>` : ""}
+      ${status && (!windowSource || !peakSource) ? `<p class="cellar-warning" role="status">${esc(status)}</p>` : ""}
       <details class="cellar-sources"><summary>Fuentes y otras ventanas</summary>
       ${rows.map(source => `<div class="cellar-links">
         ${source.phase === "peak" ? "<span>Mejor momento</span>" : ""}
@@ -358,6 +373,10 @@
       <div class="cellar-links source-checks"><span>Look up this wine:</span>${researchLinks(wine, vintage).map(source => `<a href="${esc(source.url)}" target="_blank" rel="noopener">${esc(source.name)}</a>`).join("")}</div>
       </details>
     </aside>`;
+  }
+
+  function sourceLink(source) {
+    return `<a href="${esc(source.url)}" target="_blank" rel="noopener">${esc(source.name)}</a>`;
   }
 
   function renderFilters(groups) {
@@ -413,15 +432,20 @@
     const show = (results, status) => {
       $("research-result").innerHTML = `<h2>${esc(name)} · ${esc(vintage)}</h2>${windowCard(wine, vintage, results, status)}`;
     };
-    if (sources.length || vintage === "NV") return show(sources, "");
+    if (hasCompleteGuidance(sources) || vintage === "NV") return show(sources, "");
     $("r-submit").disabled = true;
-    show([], "Looking for published sources…");
+    show(sources, "Looking for published sources…");
     try {
-      const { data, error } = await sb.functions.invoke("drinking-window", { body: { producer: wine.producer, name, vintage } });
+      const { data, error } = await sb.functions.invoke("drinking-window", { body: { producer, name, vintage } });
       if (error) throw error;
-      show(data?.sources || [], data?.status === "searching" ? "A search is already in progress. Try again in a moment." : data?.sources?.length ? "" : "No published window found.");
+      if (saved && data?.sources?.length) {
+        const key = saved.id + "|" + vintage;
+        windowResults.set(key, { status: data.status, sources: mergeSources(windowResults.get(key)?.sources || [], data.sources) });
+        render();
+      }
+      show(mergeSources(sources, data?.sources || []), data?.status === "searching" ? "A search is already in progress. Try again in a moment." : "");
     } catch {
-      show([], "Source lookup is temporarily unavailable.");
+      show(sources, "Source lookup is temporarily unavailable.");
     } finally {
       $("r-submit").disabled = false;
     }
