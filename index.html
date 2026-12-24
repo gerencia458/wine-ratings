@@ -212,6 +212,12 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
 .inventory-card h3 { margin:0; }
 .inventory-card p { margin:4px 0; }
 .inventory-actions { display:flex; flex-wrap:wrap; gap:7px; margin:9px 0; }
+.bottle-stepper { display:inline-flex; align-items:center; gap:6px; }
+.bottle-stepper .btn { min-width:44px; min-height:44px; padding:6px; font-size:1.25rem; }
+.bottle-stepper output { min-width:5.5rem; text-align:center; font-variant-numeric:tabular-nums; }
+.bottle-stepper input { min-width:0; text-align:center; }
+.inventory-optional summary { cursor:pointer; }
+.inventory-optional .row2 { margin-block:8px; }
 [hidden] { display:none !important; }
 @media (max-width: 600px) {
   .wrap { gap:12px; padding-inline:12px; }
@@ -337,13 +343,20 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
     <div class="field"><label for="i-producer">Productor</label><input id="i-producer" list="dl-producers" maxlength="150"></div>
     <div class="row2">
       <div class="field"><label for="i-vintage">Añada</label><input id="i-vintage" pattern="[0-9]{4}|[Nn][Vv]" maxlength="4" placeholder="2022 o NV" required></div>
-      <div class="field"><label for="i-quantity">Botellas</label><input id="i-quantity" type="number" min="0" max="9999" value="1" required></div>
+      <div class="field"><label for="i-quantity">Botellas</label><div class="bottle-stepper">
+        <button class="btn" id="i-quantity-minus" type="button" aria-label="Reducir cantidad">−</button>
+        <input id="i-quantity" type="number" min="0" max="9999" value="1" required>
+        <button class="btn" id="i-quantity-plus" type="button" aria-label="Aumentar cantidad">+</button>
+      </div></div>
     </div>
+    <details class="inventory-optional" id="i-optional">
+    <summary>Región, país y tipo de vino</summary>
     <div class="row2">
       <div class="field"><label for="i-region">Región</label><input id="i-region" list="dl-regions" maxlength="150"></div>
       <div class="field"><label for="i-country">País</label><input id="i-country" list="dl-countries" maxlength="150"></div>
     </div>
     <div class="field"><label for="i-type">Tipo de vino</label><select id="i-type"></select></div>
+    </details>
     <p id="i-error" role="alert"></p>
     <div class="inventory-actions">
       <button class="btn" type="button" id="i-cancel">Cancelar</button>
@@ -419,7 +432,7 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
 
 <script src="supabase.min.js"></script>
 <script src="config.js?v=1"></script>
-<script src="app.js?v=16"></script>
+<script src="app.js?v=17"></script>
 <script>
 if ("serviceWorker" in navigator) {
   const serviceWorker = navigator.serviceWorker;

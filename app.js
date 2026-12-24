@@ -252,7 +252,7 @@
   let inventory = [];
   let inventoryLoaded = false;
   let inventoryEditing = null;
-  let inventoryBusy = false;
+  const inventoryBusy = new Set();
   let editing = null;
 
   function setStatus(msg, err) {
@@ -459,7 +459,8 @@
     }
     options("i-region-filter", [...new Set(rows.map(item => item.wine.region).filter(Boolean))].sort((a,b) => a.localeCompare(b,"es")));
     options("i-vintage-filter", [...new Set(rows.map(item => item.row.vintage))].sort().reverse());
-    $("i-count").textContent = `${rows.reduce((n, item) => n + item.row.quantity, 0)} botellas · ${rows.length} vinos por añada`;
+    const total = rows.reduce((n, item) => n + item.row.quantity, 0);
+    $("i-count").textContent = `${total} ${total === 1 ? "botella" : "botellas"} · ${rows.length} ${rows.length === 1 ? "vino" : "vinos"} por añada`;
     const query = norm($("i-search").value);
     const region = $("i-region-filter").value;
     const vintage = $("i-vintage-filter").value;
@@ -485,12 +486,16 @@
     $("i-list").innerHTML = shown.map(({row,wine,plan,status}) => `<article class="inventory-card">
       <h3>${esc(wine.name)} · ${esc(row.vintage)}</h3>
       <p>${esc([wine.producer, wine.region, wine.country, typeFor(wine)].filter(Boolean).join(" · "))}</p>
-      <p><strong>${row.quantity} ${row.quantity === 1 ? "botella" : "botellas"}</strong> · ${labels[status]}</p>
+      <p>${labels[status]}</p>
       ${status === "unknown" ? "" : `<p>Ventana <b>${plan.start}–${plan.end}</b>${plan.windowSource ? "" : " · Estimación de la app"}</p>
       <p>Mejor momento <b>${esc(plan.peak)}</b>${plan.peakSource ? "" : " · Estimación de la app"}</p>`}
       <div class="inventory-actions">
-        <button type="button" class="btn" data-inventory-edit="${row.id}">Editar</button>
-        <button type="button" class="btn" data-inventory-open="${row.id}" ${inventoryBusy ? "disabled" : ""}>Abrí una botella</button>
+        <div class="bottle-stepper" role="group" aria-label="Cantidad de ${esc(wine.name)} ${esc(row.vintage)}">
+          <button type="button" class="btn" data-inventory-adjust="${row.id}" data-delta="-1" aria-label="Descontar una botella" ${inventoryBusy.has(row.id) ? "disabled" : ""}>−</button>
+          <output>${row.quantity} ${row.quantity === 1 ? "botella" : "botellas"}</output>
+          <button type="button" class="btn" data-inventory-adjust="${row.id}" data-delta="1" aria-label="Agregar una botella" ${inventoryBusy.has(row.id) || row.quantity >= 9999 ? "disabled" : ""}>+</button>
+        </div>
+        <button type="button" class="btn" data-inventory-edit="${row.id}" ${inventoryBusy.has(row.id) ? "disabled" : ""}>Editar</button>
       </div>
       ${status === "unknown" ? "" : `<details data-inventory-details="${row.id}" ${inventoryExpanded.has(row.id) ? "open" : ""}><summary>Detalles y fuentes</summary>
       ${windowCard(wine,row.vintage,inventorySources(wine,row.vintage))}</details>`}
@@ -500,6 +505,7 @@
   function inventoryForm(row) {
     inventoryEditing = row || null;
     $("inventory-form").reset();
+    $("i-optional").open = false;
     $("i-title").textContent = row ? "Editar botellas" : "Agregar botellas";
     $("i-error").textContent = "";
     $("i-quantity").min = row ? "0" : "1";
@@ -932,6 +938,12 @@
   $("i-add").addEventListener("click", () => inventoryForm());
   $("i-cancel").addEventListener("click", () => $("inventory-dialog").close());
   $("inventory-form").addEventListener("submit", saveInventory);
+  for (const [id, delta] of [["i-quantity-minus", -1], ["i-quantity-plus", 1]]) {
+    $(id).addEventListener("click", () => {
+      const input = $("i-quantity");
+      input.value = Math.min(Number(input.max), Math.max(Number(input.min), (input.valueAsNumber || 0) + delta));
+    });
+  }
   $("i-search").addEventListener("input", renderInventory);
   for (const id of ["i-sort","i-region-filter","i-vintage-filter","i-status-filter"]) $(id).addEventListener("change", renderInventory);
   $("i-list").addEventListener("toggle", event => {
@@ -945,22 +957,27 @@
     } else inventoryExpanded.delete(id);
   }, true);
   $("i-list").addEventListener("click", async event => {
-    const button = event.target.closest("[data-inventory-edit],[data-inventory-open]");
-    if (!button || inventoryBusy) return;
-    const row = inventory.find(item => item.id === (button.dataset.inventoryEdit || button.dataset.inventoryOpen));
-    if (!row) return;
+    const button = event.target.closest("[data-inventory-edit],[data-inventory-adjust]");
+    if (!button) return;
+    const row = inventory.find(item => item.id === (button.dataset.inventoryEdit || button.dataset.inventoryAdjust));
+    if (!row || inventoryBusy.has(row.id)) return;
     if (button.dataset.inventoryEdit) return inventoryForm(row);
-    inventoryBusy = true;
+    const delta = Number(button.dataset.delta);
+    const quantity = row.quantity + delta;
+    if (quantity < 0 || quantity > 9999) return;
+    inventoryBusy.add(row.id);
     renderInventory();
     try {
-      await updateInventory(row,{ quantity: row.quantity - 1 });
-      await loadInventory();
-      $("i-message").textContent = `Se descontó una botella de ${row.name} ${row.vintage}.`;
+      await updateInventory(row, { quantity });
+      inventory = inventory.map(item => item.id === row.id && item.revision === row.revision
+        ? { ...item, quantity, revision: row.revision + 1 } : item);
+      $("i-message").textContent = `${delta > 0 ? "Se agregó" : "Se descontó"} una botella de ${row.name} ${row.vintage}.`;
     } catch (error) {
-      $("i-message").textContent = error instanceof Error ? error.message : "No se pudo descontar la botella.";
+      $("i-message").textContent = error instanceof Error ? error.message : "No se pudo actualizar la cantidad.";
     } finally {
-      inventoryBusy = false;
+      inventoryBusy.delete(row.id);
       renderInventory();
+      $("i-list").querySelector(`[data-inventory-adjust="${row.id}"][data-delta="${delta}"]`)?.focus();
     }
   });
   $("research-form").addEventListener("submit", findResearchWindow);
