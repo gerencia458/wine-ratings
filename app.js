@@ -328,7 +328,7 @@
   }
 
   function hasCompleteGuidance(sources) {
-    return sources.some(source => source.phase !== "peak" && yearRange(source.guidance)) &&
+    return sources.some(source => (!source.phase || source.phase === "window") && yearRange(source.guidance)) &&
       sources.some(source => source.phase === "peak" && yearRange(source.guidance));
   }
 
@@ -338,29 +338,42 @@
   }
 
   function drinkingPlan(wine, vintage, sources) {
-    const rows = sources.filter(source => /^https:\/\//i.test(source.url));
+    const rows = sources.filter(source => source.phase !== "estimated_peak" && /^https:\/\//i.test(source.url));
     const estimate = estimatedWindow(wine, vintage);
     const windowSource = rows.find(source => source.phase !== "peak" && yearRange(source.guidance));
     const peakSource = rows.find(source => source.phase === "peak" && yearRange(source.guidance));
     const [start, end] = yearRange(windowSource?.guidance || estimate.range);
     const trim = Math.floor((end - start) / 4);
-    const peak = peakSource?.guidance || `${start + trim}–${end - trim}`;
+    const googlePeak = sources.find(source => {
+      if (source.phase !== "estimated_peak") return false;
+      const range = yearRange(source.guidance);
+      return range && range[0] >= start && range[1] <= end;
+    });
+    const peak = peakSource?.guidance || googlePeak?.guidance || `${start + trim}–${end - trim}`;
     const [peakStart, peakEnd] = yearRange(peak);
     let advice = "Puedes abrirlo hoy.";
     if (thisYear < start) advice = `Conviene guardarlo hasta ${start}.`;
     else if (thisYear > end) advice = "Ábrelo pronto. Ya pasó su ventana orientativa.";
     else if (thisYear < peakStart) advice = `Puedes abrirlo hoy. Para probarlo en su mejor momento, espera hasta ${peakStart}.`;
     else if (thisYear <= peakEnd) advice = "Puedes abrirlo hoy. Está en su mejor momento.";
-    return { rows, estimate, windowSource, peakSource, start, end, peak, advice };
+    else advice = "Puedes abrirlo hoy. Ya pasó su mejor momento y sigue en su ventana de consumo.";
+    const stages = [
+      { label: "Antes del pico", start, end: peakStart - 1, description: "Puedes abrirlo o esperar a que se integre más." },
+      { label: "Mejor momento", start: peakStart, end: peakEnd, description: "Si tienes una sola botella, prioriza estos años." },
+      { label: "Después del pico", start: peakEnd + 1, end, description: "Sigue en su ventana de consumo. Conviene abrirlo pronto." },
+    ].filter(stage => stage.start <= stage.end);
+    return { rows, estimate, windowSource, peakSource, googlePeak, start, end, peak, advice, stages };
   }
 
   function windowCard(wine, vintage, sources, status = "") {
-    const { rows, estimate, windowSource, peakSource, start, end, peak, advice } = drinkingPlan(wine, vintage, sources);
+    const { rows, estimate, windowSource, peakSource, googlePeak, start, end, peak, advice, stages } = drinkingPlan(wine, vintage, sources);
     return `<aside class="cellar-note">
       <div class="cellar-head"><b>¿Abrir hoy o guardar?</b></div>
       <p>${esc(advice)}</p>
       <p>Ventana de consumo · <strong>${start}–${end}</strong> · ${windowSource ? sourceLink(windowSource) : "Estimación de la app"}</p>
       <p>Mejor momento · <strong>${esc(peak)}</strong> · ${peakSource ? sourceLink(peakSource) : "Estimación de la app"}</p>
+      ${!peakSource && googlePeak ? `<p class="cellar-basis">Pico estimado con Google AI Mode y contrastado con la ventana publicada.</p>` : ""}
+      ${stages.map(stage => `<p><b>${stage.label} · ${stage.start === stage.end ? stage.start : `${stage.start}–${stage.end}`}</b> · ${stage.description}</p>`).join("")}
       ${!windowSource ? `<p class="cellar-basis">${esc(estimate.basis)}</p>` : ""}
       ${status && (!windowSource || !peakSource) ? `<p class="cellar-warning" role="status">${esc(status)}</p>` : ""}
       <details class="cellar-sources"><summary>Fuentes y otras ventanas</summary>
