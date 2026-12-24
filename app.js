@@ -344,7 +344,7 @@
     return years && Number(years[1]) <= Number(years[2]) ? [Number(years[1]), Number(years[2])] : null;
   }
 
-  function drinkingPlan(wine, vintage, sources) {
+  function drinkingPlan(wine, vintage, sources, language = "es") {
     const rows = sources.filter(source => source.phase !== "estimated_peak" && /^https:\/\//i.test(source.url));
     const estimate = estimatedWindow(wine, vintage);
     const windowSource = rows.find(source => source.phase !== "peak" && yearRange(source.guidance));
@@ -364,28 +364,43 @@
     else if (thisYear < peakStart) advice = `Puedes abrirlo hoy. Para probarlo en su mejor momento, espera hasta ${peakStart}.`;
     else if (thisYear <= peakEnd) advice = "Puedes abrirlo hoy. Está en su mejor momento.";
     else advice = "Puedes abrirlo hoy. Ya pasó su mejor momento y sigue en su ventana de consumo.";
-    const stages = [
+    if (language === "en") {
+      if (thisYear < start) advice = `Hold until ${start}.`;
+      else if (thisYear > end) advice = "Open soon. It is past its suggested drinking window.";
+      else if (thisYear < peakStart) advice = `You can open it now, or wait until ${peakStart} for its peak.`;
+      else if (thisYear <= peakEnd) advice = "Open now. It is at its peak.";
+      else advice = "Open now. It is past its peak but still within its drinking window.";
+    }
+    const stages = (language === "en" ? [
+      { label: "Before peak", start, end: peakStart - 1, description: "Open now or give it more time to develop." },
+      { label: "Peak drinking", start: peakStart, end: peakEnd, description: "If you have one bottle, aim for these years." },
+      { label: "After peak", start: peakEnd + 1, end, description: "Still within its drinking window. Open soon." },
+    ] : [
       { label: "Antes del pico", start, end: peakStart - 1, description: "Puedes abrirlo o esperar a que se integre más." },
       { label: "Mejor momento", start: peakStart, end: peakEnd, description: "Si tienes una sola botella, prioriza estos años." },
       { label: "Después del pico", start: peakEnd + 1, end, description: "Sigue en su ventana de consumo. Conviene abrirlo pronto." },
-    ].filter(stage => stage.start <= stage.end);
+    ]).filter(stage => stage.start <= stage.end);
     return { rows, estimate, windowSource, peakSource, googlePeak, start, end, peak, advice, stages };
   }
 
-  function windowCard(wine, vintage, sources, status = "") {
-    const { rows, estimate, windowSource, peakSource, googlePeak, start, end, peak, advice, stages } = drinkingPlan(wine, vintage, sources);
+  function windowCard(wine, vintage, sources, status = "", language = "es") {
+    const { rows, estimate, windowSource, peakSource, googlePeak, start, end, peak, advice, stages } = drinkingPlan(wine, vintage, sources, language);
+    const english = language === "en";
+    const windowLabel = english ? "Drinking window" : "Ventana de consumo";
+    const peakLabel = english ? "Peak drinking" : "Mejor momento";
+    const estimateLabel = english ? "App estimate" : "Estimación de la app";
     return `<aside class="cellar-note">
-      <div class="cellar-head"><b>¿Abrir hoy o guardar?</b></div>
+      <div class="cellar-head"><b>${english ? "Open now or hold?" : "¿Abrir hoy o guardar?"}</b></div>
       <p>${esc(advice)}</p>
-      <p>Ventana de consumo · <strong>${start}–${end}</strong> · ${windowSource ? sourceLink(windowSource) : "Estimación de la app"}</p>
-      <p>Mejor momento · <strong>${esc(peak)}</strong> · ${peakSource ? sourceLink(peakSource) : "Estimación de la app"}</p>
-      ${!peakSource && googlePeak ? `<p class="cellar-basis">Pico estimado con Google AI Mode y contrastado con la ventana publicada.</p>` : ""}
+      <p>${windowLabel} · <strong>${start}–${end}</strong> · ${windowSource ? sourceLink(windowSource) : estimateLabel}</p>
+      <p>${peakLabel} · <strong>${esc(peak)}</strong> · ${peakSource ? sourceLink(peakSource) : estimateLabel}</p>
+      ${!peakSource && googlePeak ? `<p class="cellar-basis">${english ? "Peak estimated by Google AI Mode and checked against the published drinking window." : "Pico estimado con Google AI Mode y contrastado con la ventana publicada."}</p>` : ""}
       ${stages.map(stage => `<p><b>${stage.label} · ${stage.start === stage.end ? stage.start : `${stage.start}–${stage.end}`}</b> · ${stage.description}</p>`).join("")}
       ${!windowSource ? `<p class="cellar-basis">${esc(estimate.basis)}</p>` : ""}
       ${status && (!windowSource || !peakSource) ? `<p class="cellar-warning" role="status">${esc(status)}</p>` : ""}
-      <details class="cellar-sources"><summary>Fuentes y otras ventanas</summary>
+      <details class="cellar-sources"><summary>${english ? "Sources and other drinking windows" : "Fuentes y otras ventanas"}</summary>
       ${rows.map(source => `<div class="cellar-links">
-        ${source.phase === "peak" ? "<span>Mejor momento</span>" : ""}
+        ${source.phase === "peak" ? `<span>${peakLabel}</span>` : ""}
         <strong>${esc(source.guidance)}</strong>
         <a href="${esc(source.url)}" target="_blank" rel="noopener">${esc(source.name)}</a>
         <span>${esc(source.kind)}</span>
@@ -454,13 +469,13 @@
     function options(id, values) {
       const select = $(id);
       const selected = select.value;
-      select.innerHTML = '<option value="">Todas</option>' + values.map(value => `<option>${esc(value)}</option>`).join("");
+      select.innerHTML = '<option value="">All</option>' + values.map(value => `<option>${esc(value)}</option>`).join("");
       select.value = values.includes(selected) ? selected : "";
     }
-    options("i-region-filter", [...new Set(rows.map(item => item.wine.region).filter(Boolean))].sort((a,b) => a.localeCompare(b,"es")));
+    options("i-region-filter", [...new Set(rows.map(item => item.wine.region).filter(Boolean))].sort((a,b) => a.localeCompare(b,"en")));
     options("i-vintage-filter", [...new Set(rows.map(item => item.row.vintage))].sort().reverse());
     const total = rows.reduce((n, item) => n + item.row.quantity, 0);
-    $("i-count").textContent = `${total} ${total === 1 ? "botella" : "botellas"} · ${rows.length} ${rows.length === 1 ? "vino" : "vinos"} por añada`;
+    $("i-count").textContent = `${total} ${total === 1 ? "bottle" : "bottles"} · ${rows.length} ${rows.length === 1 ? "wine and vintage" : "wine and vintage entries"}`;
     const query = norm($("i-search").value);
     const region = $("i-region-filter").value;
     const vintage = $("i-vintage-filter").value;
@@ -472,7 +487,7 @@
     const compare = {
       ready: (a,b) => readyRank[a.status] - readyRank[b.status] || a.plan.end - b.plan.end,
       peak: (a,b) => peakRank(a) - peakRank(b) || Math.max(a.peakStart, thisYear) - Math.max(b.peakStart, thisYear) || a.peakEnd - b.peakEnd,
-      region: (a,b) => (a.wine.region || "\uffff").localeCompare(b.wine.region || "\uffff", "es"),
+      region: (a,b) => (a.wine.region || "\uffff").localeCompare(b.wine.region || "\uffff", "en"),
       vintage: (a,b) => vintageNumber(b) - vintageNumber(a),
       oldest: (a,b) => (vintageNumber(a) || Infinity) - (vintageNumber(b) || Infinity),
       quantity: (a,b) => b.row.quantity - a.row.quantity,
@@ -481,32 +496,32 @@
     const shown = rows.filter(item => (!query || norm([item.wine.name, item.wine.producer, item.wine.region, item.row.vintage].join(" ")).includes(query))
       && (!region || item.wine.region === region) && (!vintage || item.row.vintage === vintage)
       && (!status || status === item.status || status === "ready" && item.status === "peak"));
-    shown.sort((a,b) => compare(a,b) || a.wine.name.localeCompare(b.wine.name, "es") || vintageNumber(b) - vintageNumber(a));
-    const labels = { ready: "Lista para tomar", peak: "En su pico", wait: "Para guardar", past: "Fuera de ventana", unknown: "Sin añada" };
+    shown.sort((a,b) => compare(a,b) || a.wine.name.localeCompare(b.wine.name, "en") || vintageNumber(b) - vintageNumber(a));
+    const labels = { ready: "Ready to drink", peak: "At peak", wait: "Hold", past: "Past drinking window", unknown: "Non-vintage" };
     $("i-list").innerHTML = shown.map(({row,wine,plan,status}) => `<article class="inventory-card">
       <h3>${esc(wine.name)} · ${esc(row.vintage)}</h3>
       <p>${esc([wine.producer, wine.region, wine.country, typeFor(wine)].filter(Boolean).join(" · "))}</p>
       <p>${labels[status]}</p>
-      ${status === "unknown" ? "" : `<p>Ventana <b>${plan.start}–${plan.end}</b>${plan.windowSource ? "" : " · Estimación de la app"}</p>
-      <p>Mejor momento <b>${esc(plan.peak)}</b>${plan.peakSource ? "" : " · Estimación de la app"}</p>`}
+      ${status === "unknown" ? "" : `<p>Drinking window <b>${plan.start}–${plan.end}</b>${plan.windowSource ? "" : " · App estimate"}</p>
+      <p>Peak drinking <b>${esc(plan.peak)}</b>${plan.peakSource ? "" : " · App estimate"}</p>`}
       <div class="inventory-actions">
         <div class="bottle-stepper" role="group" aria-label="Cantidad de ${esc(wine.name)} ${esc(row.vintage)}">
-          <button type="button" class="btn" data-inventory-adjust="${row.id}" data-delta="-1" aria-label="Descontar una botella" ${inventoryBusy.has(row.id) ? "disabled" : ""}>−</button>
-          <output>${row.quantity} ${row.quantity === 1 ? "botella" : "botellas"}</output>
-          <button type="button" class="btn" data-inventory-adjust="${row.id}" data-delta="1" aria-label="Agregar una botella" ${inventoryBusy.has(row.id) || row.quantity >= 9999 ? "disabled" : ""}>+</button>
+          <button type="button" class="btn" data-inventory-adjust="${row.id}" data-delta="-1" aria-label="Remove one bottle" ${inventoryBusy.has(row.id) ? "disabled" : ""}>−</button>
+          <output>${row.quantity} ${row.quantity === 1 ? "bottle" : "bottles"}</output>
+          <button type="button" class="btn" data-inventory-adjust="${row.id}" data-delta="1" aria-label="Add one bottle" ${inventoryBusy.has(row.id) || row.quantity >= 9999 ? "disabled" : ""}>+</button>
         </div>
-        <button type="button" class="btn" data-inventory-edit="${row.id}" ${inventoryBusy.has(row.id) ? "disabled" : ""}>Editar</button>
+        <button type="button" class="btn" data-inventory-edit="${row.id}" ${inventoryBusy.has(row.id) ? "disabled" : ""}>Edit</button>
       </div>
-      ${status === "unknown" ? "" : `<details data-inventory-details="${row.id}" ${inventoryExpanded.has(row.id) ? "open" : ""}><summary>Detalles y fuentes</summary>
-      ${windowCard(wine,row.vintage,inventorySources(wine,row.vintage))}</details>`}
-      </article>`).join("") || (inventoryLoaded ? `<p>${rows.length ? "No hay botellas que coincidan con estos filtros." : "Todavía no hay botellas en el inventario."}</p>` : "");
+      ${status === "unknown" ? "" : `<details data-inventory-details="${row.id}" ${inventoryExpanded.has(row.id) ? "open" : ""}><summary>Details and sources</summary>
+      ${windowCard(wine,row.vintage,inventorySources(wine,row.vintage), "", "en")}</details>`}
+      </article>`).join("") || (inventoryLoaded ? `<p>${rows.length ? "No bottles match these filters." : "No bottles in inventory yet."}</p>` : "");
   }
 
   function inventoryForm(row) {
     inventoryEditing = row || null;
     $("inventory-form").reset();
     $("i-optional").open = false;
-    $("i-title").textContent = row ? "Editar botellas" : "Agregar botellas";
+    $("i-title").textContent = row ? "Edit bottles" : "Add bottles";
     $("i-error").textContent = "";
     $("i-quantity").min = row ? "0" : "1";
     if (row) {
@@ -523,7 +538,7 @@
     if (error) throw error;
     if (!data.length) {
       await loadInventory();
-      throw new Error("Las botellas cambiaron en otro dispositivo. Vuelve a abrir la ficha e inténtalo otra vez.");
+      throw new Error("This bottle count changed on another device. Reopen the entry and try again.");
     }
   }
 
@@ -542,7 +557,7 @@
       row.wine_type ||= typeFor(match);
     }
     if (!row.name || (row.vintage !== "NV" && (!/^\d{4}$/.test(row.vintage) || +row.vintage < 1900 || +row.vintage > thisYear + 1))) {
-      $("i-error").textContent = "Escribe el nombre del vino y una añada válida o NV.";
+      $("i-error").textContent = "Enter a wine name and a valid vintage or NV.";
       return;
     }
     $("i-save").disabled = true;
@@ -563,7 +578,7 @@
       await loadInventory();
       if (row.quantity > 0) void lookupInventory(row);
     } catch (error) {
-      const message = error.code === "23505" ? "Ya existe esa combinación de productor, vino y añada. Actualiza el inventario e inténtalo de nuevo." : error instanceof Error ? error.message : "No se pudo guardar la botella.";
+      const message = error.code === "23505" ? "That producer, wine, and vintage already exist. Refresh Inventory and try again." : error instanceof Error ? error.message : "Couldn't save the bottles.";
       ($("inventory-dialog").open ? $("i-error") : $("i-message")).textContent = message;
     } finally {
       $("i-save").disabled = false;
@@ -914,8 +929,8 @@
   }
   function refreshInventory() {
     return loadInventory().catch(() => {
-      $("i-message").textContent = "No se pudo cargar el inventario. Vuelve a abrir la pestaña para intentarlo de nuevo.";
-      if (!inventoryLoaded) $("i-count").textContent = "Inventario no disponible";
+      $("i-message").textContent = "Couldn't load Inventory. Reopen the tab to try again.";
+      if (!inventoryLoaded) $("i-count").textContent = "Inventory unavailable";
     });
   }
   function showView(view) {
@@ -971,9 +986,9 @@
       await updateInventory(row, { quantity });
       inventory = inventory.map(item => item.id === row.id && item.revision === row.revision
         ? { ...item, quantity, revision: row.revision + 1 } : item);
-      $("i-message").textContent = `${delta > 0 ? "Se agregó" : "Se descontó"} una botella de ${row.name} ${row.vintage}.`;
+      $("i-message").textContent = `${delta > 0 ? "Added one bottle of" : "Removed one bottle of"} ${row.name} ${row.vintage}.`;
     } catch (error) {
-      $("i-message").textContent = error instanceof Error ? error.message : "No se pudo actualizar la cantidad.";
+      $("i-message").textContent = error instanceof Error ? error.message : "Couldn't update the bottle count.";
     } finally {
       inventoryBusy.delete(row.id);
       renderInventory();

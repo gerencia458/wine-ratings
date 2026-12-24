@@ -261,25 +261,25 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
   <nav class="view-tabs" role="tablist" aria-label="Wine Ratings">
     <button class="btn" id="collection-tab" type="button" role="tab" aria-controls="collection-view" aria-selected="true">Collection</button>
     <button class="btn" id="research-tab" type="button" role="tab" aria-controls="research-view" aria-selected="false">Search</button>
-    <button class="btn" id="inventory-tab" type="button" role="tab" aria-controls="inventory-view" aria-selected="false">Inventario</button>
+    <button class="btn" id="inventory-tab" type="button" role="tab" aria-controls="inventory-view" aria-selected="false">Inventory</button>
   </nav>
   <section id="inventory-view" role="tabpanel" aria-labelledby="inventory-tab" hidden>
     <div class="inventory-header">
-      <div><h2>Inventario</h2><p id="i-count" aria-live="polite">Cargando botellas…</p></div>
-      <button class="btn primary" id="i-add" type="button" disabled>+ Agregar botellas</button>
+      <div><h2>Inventory</h2><p id="i-count" aria-live="polite">Loading bottles…</p></div>
+      <button class="btn primary" id="i-add" type="button" disabled>+ Add bottles</button>
     </div>
     <div class="inventory-controls">
-      <div class="field"><label for="i-search">Buscar</label><input id="i-search" type="search" placeholder="Vino o productor"></div>
-      <div class="field"><label for="i-sort">Ordenar por</label><select id="i-sort">
-        <option value="ready">Listas para tomar</option><option value="peak">Pico de consumo</option>
-        <option value="region">Región A–Z</option><option value="vintage">Añada más reciente</option>
-        <option value="oldest">Añada más antigua</option><option value="name">Vino A–Z</option><option value="quantity">Mayor cantidad</option>
+      <div class="field"><label for="i-search">Search</label><input id="i-search" type="search" placeholder="Wine or producer"></div>
+      <div class="field"><label for="i-sort">Sort by</label><select id="i-sort">
+        <option value="ready">Ready to drink</option><option value="peak">Peak drinking</option>
+        <option value="region">Region A–Z</option><option value="vintage">Newest vintage</option>
+        <option value="oldest">Oldest vintage</option><option value="name">Wine A–Z</option><option value="quantity">Most bottles</option>
       </select></div>
-      <div class="field"><label for="i-region-filter">Región</label><select id="i-region-filter"><option value="">Todas</option></select></div>
-      <div class="field"><label for="i-vintage-filter">Añada</label><select id="i-vintage-filter"><option value="">Todas</option></select></div>
-      <div class="field"><label for="i-status-filter">Momento</label><select id="i-status-filter">
-        <option value="">Todos</option><option value="ready">Listas para tomar</option><option value="peak">En su pico</option>
-        <option value="wait">Para guardar</option><option value="past">Fuera de ventana</option>
+      <div class="field"><label for="i-region-filter">Region</label><select id="i-region-filter"><option value="">All</option></select></div>
+      <div class="field"><label for="i-vintage-filter">Vintage</label><select id="i-vintage-filter"><option value="">All</option></select></div>
+      <div class="field"><label for="i-status-filter">Drinking status</label><select id="i-status-filter">
+        <option value="">All</option><option value="ready">Ready to drink</option><option value="peak">At peak</option>
+        <option value="wait">Hold</option><option value="past">Past drinking window</option>
       </select></div>
     </div>
     <div id="i-message" role="status"></div>
@@ -338,29 +338,29 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
 
 <dialog id="inventory-dialog" aria-labelledby="i-title">
   <form class="sheet" id="inventory-form">
-    <h2 id="i-title">Agregar botellas</h2>
-    <div class="field"><label for="i-name">Vino</label><input id="i-name" list="dl-research-wines" maxlength="150" required></div>
-    <div class="field"><label for="i-producer">Productor</label><input id="i-producer" list="dl-producers" maxlength="150"></div>
+    <h2 id="i-title">Add bottles</h2>
+    <div class="field"><label for="i-name">Wine</label><input id="i-name" list="dl-research-wines" maxlength="150" required></div>
+    <div class="field"><label for="i-producer">Producer</label><input id="i-producer" list="dl-producers" maxlength="150"></div>
     <div class="row2">
-      <div class="field"><label for="i-vintage">Añada</label><input id="i-vintage" pattern="[0-9]{4}|[Nn][Vv]" maxlength="4" placeholder="2022 o NV" required></div>
-      <div class="field"><label for="i-quantity">Botellas</label><div class="bottle-stepper">
-        <button class="btn" id="i-quantity-minus" type="button" aria-label="Reducir cantidad">−</button>
+      <div class="field"><label for="i-vintage">Vintage</label><input id="i-vintage" pattern="[0-9]{4}|[Nn][Vv]" maxlength="4" placeholder="2022 or NV" required></div>
+      <div class="field"><label for="i-quantity">Bottles</label><div class="bottle-stepper">
+        <button class="btn" id="i-quantity-minus" type="button" aria-label="Decrease quantity">−</button>
         <input id="i-quantity" type="number" min="0" max="9999" value="1" required>
-        <button class="btn" id="i-quantity-plus" type="button" aria-label="Aumentar cantidad">+</button>
+        <button class="btn" id="i-quantity-plus" type="button" aria-label="Increase quantity">+</button>
       </div></div>
     </div>
     <details class="inventory-optional" id="i-optional">
-    <summary>Región, país y tipo de vino</summary>
+    <summary>Region, country, and wine type</summary>
     <div class="row2">
-      <div class="field"><label for="i-region">Región</label><input id="i-region" list="dl-regions" maxlength="150"></div>
-      <div class="field"><label for="i-country">País</label><input id="i-country" list="dl-countries" maxlength="150"></div>
+      <div class="field"><label for="i-region">Region</label><input id="i-region" list="dl-regions" maxlength="150"></div>
+      <div class="field"><label for="i-country">Country</label><input id="i-country" list="dl-countries" maxlength="150"></div>
     </div>
-    <div class="field"><label for="i-type">Tipo de vino</label><select id="i-type"></select></div>
+    <div class="field"><label for="i-type">Wine type</label><select id="i-type"></select></div>
     </details>
     <p id="i-error" role="alert"></p>
     <div class="inventory-actions">
-      <button class="btn" type="button" id="i-cancel">Cancelar</button>
-      <button class="btn primary" type="submit" id="i-save">Guardar</button>
+      <button class="btn" type="button" id="i-cancel">Cancel</button>
+      <button class="btn primary" type="submit" id="i-save">Save</button>
     </div>
   </form>
 </dialog>
@@ -432,7 +432,7 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
 
 <script src="supabase.min.js"></script>
 <script src="config.js?v=1"></script>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 <script>
 if ("serviceWorker" in navigator) {
   const serviceWorker = navigator.serviceWorker;
