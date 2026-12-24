@@ -203,6 +203,15 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
 .filter-options label { display:flex; align-items:center; gap:6px; padding:4px; }
 .filter-options input { width:auto; }
 #research-view { margin:16px 0; }
+#inventory-view { display:grid; gap:12px; }
+#inventory-view[hidden] { display:none; }
+.inventory-header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+.inventory-header p { margin:3px 0 0; color:var(--muted); }
+.inventory-controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); gap:8px; }
+.inventory-card { padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--surface); overflow-wrap:anywhere; }
+.inventory-card h3 { margin:0; }
+.inventory-card p { margin:4px 0; }
+.inventory-actions { display:flex; flex-wrap:wrap; gap:7px; margin:9px 0; }
 [hidden] { display:none !important; }
 @media (max-width: 600px) {
   .wrap { gap:12px; padding-inline:12px; }
@@ -246,7 +255,30 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
   <nav class="view-tabs" role="tablist" aria-label="Wine Ratings">
     <button class="btn" id="collection-tab" type="button" role="tab" aria-controls="collection-view" aria-selected="true">Collection</button>
     <button class="btn" id="research-tab" type="button" role="tab" aria-controls="research-view" aria-selected="false">Search</button>
+    <button class="btn" id="inventory-tab" type="button" role="tab" aria-controls="inventory-view" aria-selected="false">Inventario</button>
   </nav>
+  <section id="inventory-view" role="tabpanel" aria-labelledby="inventory-tab" hidden>
+    <div class="inventory-header">
+      <div><h2>Inventario</h2><p id="i-count" aria-live="polite">Cargando botellas…</p></div>
+      <button class="btn primary" id="i-add" type="button" disabled>+ Agregar botellas</button>
+    </div>
+    <div class="inventory-controls">
+      <div class="field"><label for="i-search">Buscar</label><input id="i-search" type="search" placeholder="Vino o productor"></div>
+      <div class="field"><label for="i-sort">Ordenar por</label><select id="i-sort">
+        <option value="ready">Listas para tomar</option><option value="peak">Pico de consumo</option>
+        <option value="region">Región A–Z</option><option value="vintage">Añada más reciente</option>
+        <option value="oldest">Añada más antigua</option><option value="name">Vino A–Z</option><option value="quantity">Mayor cantidad</option>
+      </select></div>
+      <div class="field"><label for="i-region-filter">Región</label><select id="i-region-filter"><option value="">Todas</option></select></div>
+      <div class="field"><label for="i-vintage-filter">Añada</label><select id="i-vintage-filter"><option value="">Todas</option></select></div>
+      <div class="field"><label for="i-status-filter">Momento</label><select id="i-status-filter">
+        <option value="">Todos</option><option value="ready">Listas para tomar</option><option value="peak">En su pico</option>
+        <option value="wait">Para guardar</option><option value="past">Fuera de ventana</option>
+      </select></div>
+    </div>
+    <div id="i-message" role="status"></div>
+    <div id="i-list" class="list"></div>
+  </section>
   <section id="research-view" role="tabpanel" aria-labelledby="research-tab" hidden>
     <form id="research-form" class="sheet">
       <div class="row2">
@@ -297,6 +329,28 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
 </div>
 
 <button class="btn primary fab" id="add" type="button">+ Add wine</button>
+
+<dialog id="inventory-dialog" aria-labelledby="i-title">
+  <form class="sheet" id="inventory-form">
+    <h2 id="i-title">Agregar botellas</h2>
+    <div class="field"><label for="i-name">Vino</label><input id="i-name" list="dl-research-wines" maxlength="150" required></div>
+    <div class="field"><label for="i-producer">Productor</label><input id="i-producer" list="dl-producers" maxlength="150"></div>
+    <div class="row2">
+      <div class="field"><label for="i-vintage">Añada</label><input id="i-vintage" pattern="[0-9]{4}|[Nn][Vv]" maxlength="4" placeholder="2022 o NV" required></div>
+      <div class="field"><label for="i-quantity">Botellas</label><input id="i-quantity" type="number" min="0" max="9999" value="1" required></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="i-region">Región</label><input id="i-region" list="dl-regions" maxlength="150"></div>
+      <div class="field"><label for="i-country">País</label><input id="i-country" list="dl-countries" maxlength="150"></div>
+    </div>
+    <div class="field"><label for="i-type">Tipo de vino</label><select id="i-type"></select></div>
+    <p id="i-error" role="alert"></p>
+    <div class="inventory-actions">
+      <button class="btn" type="button" id="i-cancel">Cancelar</button>
+      <button class="btn primary" type="submit" id="i-save">Guardar</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="dlg" aria-labelledby="dlg-title">
   <form class="sheet" id="form" novalidate>
@@ -365,7 +419,7 @@ form.sheet { display: grid; gap: 14px; padding: 18px; }
 
 <script src="supabase.min.js"></script>
 <script src="config.js?v=1"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 <script>
 if ("serviceWorker" in navigator) {
   const serviceWorker = navigator.serviceWorker;

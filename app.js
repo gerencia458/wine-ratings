@@ -247,6 +247,12 @@
   const windowResults = new Map();
   const activeLookups = new Set();
   const attemptedLookups = new Set();
+  const inventoryLookups = new Map();
+  const inventoryExpanded = new Set();
+  let inventory = [];
+  let inventoryLoaded = false;
+  let inventoryEditing = null;
+  let inventoryBusy = false;
   let editing = null;
 
   function setStatus(msg, err) {
@@ -278,6 +284,7 @@
     }
     loaded = true;
     render();
+    if (!$("inventory-view").hidden) renderInventory();
   }
 
   async function refresh() {
@@ -390,6 +397,171 @@
 
   function sourceLink(source) {
     return `<a href="${esc(source.url)}" target="_blank" rel="noopener">${esc(source.name)}</a>`;
+  }
+
+  async function loadInventory() {
+    const { data, error } = await sb.from("wine_inventory").select("*").order("created_at");
+    if (error) throw error;
+    inventory = data;
+    inventoryLoaded = true;
+    $("i-add").disabled = false;
+    renderInventory();
+  }
+
+  function inventoryWine(row) {
+    const known = row.producer ? findWine(row.producer, row.name) : [...wines.values()].find(w => norm(w.name) === norm(row.name));
+    return { ...known, name: row.name, producer: row.producer || known?.producer || "",
+      region: row.region || known?.region || "", country: row.country || known?.country || "", type: row.wine_type || known?.type || "" };
+  }
+
+  function inventoryIdentity(wine, vintage) {
+    return JSON.stringify([norm(wine.producer), norm(wine.name), vintage]);
+  }
+
+  function inventorySources(wine, vintage) {
+    return mergeSources(savedSources(wine, vintage), inventoryLookups.get(inventoryIdentity(wine, vintage))?.sources || []);
+  }
+
+  async function lookupInventory(row, force = false) {
+    const wine = inventoryWine(row);
+    if (row.vintage === "NV" || hasCompleteGuidance(savedSources(wine, row.vintage))) return;
+    const identity = inventoryIdentity(wine, row.vintage);
+    if (inventoryLookups.get(identity)?.loading || (!force && inventoryLookups.has(identity))) return;
+    inventoryLookups.set(identity, { loading: true });
+    try {
+      const { data, error } = await sb.functions.invoke("drinking-window", {
+        body: { name: wine.name, producer: wine.producer, vintage: row.vintage },
+      });
+      if (error) throw error;
+      if (data?.status === "searching") inventoryLookups.delete(identity);
+      else inventoryLookups.set(identity, { sources: data?.sources || [] });
+    } catch {
+      inventoryLookups.delete(identity);
+    }
+    renderInventory();
+  }
+
+  function renderInventory() {
+    const rows = inventory.filter(row => row.quantity > 0).map(row => {
+      const wine = inventoryWine(row);
+      const plan = drinkingPlan(wine, row.vintage, inventorySources(wine, row.vintage));
+      const [peakStart, peakEnd] = yearRange(plan.peak);
+      const status = row.vintage === "NV" && !plan.windowSource ? "unknown"
+        : thisYear < plan.start ? "wait" : thisYear > plan.end ? "past"
+        : thisYear >= peakStart && thisYear <= peakEnd ? "peak" : "ready";
+      return { row, wine, plan, status, peakStart, peakEnd };
+    });
+    function options(id, values) {
+      const select = $(id);
+      const selected = select.value;
+      select.innerHTML = '<option value="">Todas</option>' + values.map(value => `<option>${esc(value)}</option>`).join("");
+      select.value = values.includes(selected) ? selected : "";
+    }
+    options("i-region-filter", [...new Set(rows.map(item => item.wine.region).filter(Boolean))].sort((a,b) => a.localeCompare(b,"es")));
+    options("i-vintage-filter", [...new Set(rows.map(item => item.row.vintage))].sort().reverse());
+    $("i-count").textContent = `${rows.reduce((n, item) => n + item.row.quantity, 0)} botellas · ${rows.length} vinos por añada`;
+    const query = norm($("i-search").value);
+    const region = $("i-region-filter").value;
+    const vintage = $("i-vintage-filter").value;
+    const status = $("i-status-filter").value;
+    const readyRank = { ready: 0, peak: 0, wait: 1, past: 2, unknown: 3 };
+    const peakRank = item => item.status === "peak" ? 0 : item.status === "unknown" ? 4
+      : thisYear < item.peakStart ? 1 : item.status === "ready" ? 2 : 3;
+    const vintageNumber = item => Number(item.row.vintage) || 0;
+    const compare = {
+      ready: (a,b) => readyRank[a.status] - readyRank[b.status] || a.plan.end - b.plan.end,
+      peak: (a,b) => peakRank(a) - peakRank(b) || Math.max(a.peakStart, thisYear) - Math.max(b.peakStart, thisYear) || a.peakEnd - b.peakEnd,
+      region: (a,b) => (a.wine.region || "\uffff").localeCompare(b.wine.region || "\uffff", "es"),
+      vintage: (a,b) => vintageNumber(b) - vintageNumber(a),
+      oldest: (a,b) => (vintageNumber(a) || Infinity) - (vintageNumber(b) || Infinity),
+      quantity: (a,b) => b.row.quantity - a.row.quantity,
+      name: () => 0,
+    }[$("i-sort").value];
+    const shown = rows.filter(item => (!query || norm([item.wine.name, item.wine.producer, item.wine.region, item.row.vintage].join(" ")).includes(query))
+      && (!region || item.wine.region === region) && (!vintage || item.row.vintage === vintage)
+      && (!status || status === item.status || status === "ready" && item.status === "peak"));
+    shown.sort((a,b) => compare(a,b) || a.wine.name.localeCompare(b.wine.name, "es") || vintageNumber(b) - vintageNumber(a));
+    const labels = { ready: "Lista para tomar", peak: "En su pico", wait: "Para guardar", past: "Fuera de ventana", unknown: "Sin añada" };
+    $("i-list").innerHTML = shown.map(({row,wine,plan,status}) => `<article class="inventory-card">
+      <h3>${esc(wine.name)} · ${esc(row.vintage)}</h3>
+      <p>${esc([wine.producer, wine.region, wine.country, typeFor(wine)].filter(Boolean).join(" · "))}</p>
+      <p><strong>${row.quantity} ${row.quantity === 1 ? "botella" : "botellas"}</strong> · ${labels[status]}</p>
+      ${status === "unknown" ? "" : `<p>Ventana <b>${plan.start}–${plan.end}</b>${plan.windowSource ? "" : " · Estimación de la app"}</p>
+      <p>Mejor momento <b>${esc(plan.peak)}</b>${plan.peakSource ? "" : " · Estimación de la app"}</p>`}
+      <div class="inventory-actions">
+        <button type="button" class="btn" data-inventory-edit="${row.id}">Editar</button>
+        <button type="button" class="btn" data-inventory-open="${row.id}" ${inventoryBusy ? "disabled" : ""}>Abrí una botella</button>
+      </div>
+      ${status === "unknown" ? "" : `<details data-inventory-details="${row.id}" ${inventoryExpanded.has(row.id) ? "open" : ""}><summary>Detalles y fuentes</summary>
+      ${windowCard(wine,row.vintage,inventorySources(wine,row.vintage))}</details>`}
+      </article>`).join("") || (inventoryLoaded ? `<p>${rows.length ? "No hay botellas que coincidan con estos filtros." : "Todavía no hay botellas en el inventario."}</p>` : "");
+  }
+
+  function inventoryForm(row) {
+    inventoryEditing = row || null;
+    $("inventory-form").reset();
+    $("i-title").textContent = row ? "Editar botellas" : "Agregar botellas";
+    $("i-error").textContent = "";
+    $("i-quantity").min = row ? "0" : "1";
+    if (row) {
+      for (const [id,key] of Object.entries({name:"name",producer:"producer",vintage:"vintage",region:"region",country:"country",type:"wine_type",quantity:"quantity"})) {
+        $("i-" + id).value = row[key];
+      }
+    }
+    $("inventory-dialog").showModal();
+  }
+
+  async function updateInventory(row, fields) {
+    const { data, error } = await sb.from("wine_inventory").update({ ...fields, revision: row.revision + 1 })
+      .eq("id", row.id).eq("revision", row.revision).select("id");
+    if (error) throw error;
+    if (!data.length) {
+      await loadInventory();
+      throw new Error("Las botellas cambiaron en otro dispositivo. Vuelve a abrir la ficha e inténtalo otra vez.");
+    }
+  }
+
+  async function saveInventory(event) {
+    event.preventDefault();
+    const read = id => $("i-" + id).value.trim();
+    const row = { name: read("name"), producer: read("producer"), vintage: read("vintage").toUpperCase(),
+      region: read("region"), country: read("country"), wine_type: read("type"), quantity: Number(read("quantity")) };
+    const known = row.producer ? findWine(row.producer,row.name) : [...wines.values()].filter(w => norm(w.name) === norm(row.name));
+    const match = Array.isArray(known) ? known.length === 1 ? known[0] : null : known;
+    if (!inventoryEditing && match) {
+      row.name = match.name;
+      row.producer ||= match.producer;
+      row.region ||= match.region;
+      row.country ||= countryFor(match);
+      row.wine_type ||= typeFor(match);
+    }
+    if (!row.name || (row.vintage !== "NV" && (!/^\d{4}$/.test(row.vintage) || +row.vintage < 1900 || +row.vintage > thisYear + 1))) {
+      $("i-error").textContent = "Escribe el nombre del vino y una añada válida o NV.";
+      return;
+    }
+    $("i-save").disabled = true;
+    $("i-error").textContent = "";
+    try {
+      const existing = inventoryEditing || inventory.find(item => inventoryIdentity(item,item.vintage) === inventoryIdentity(row,row.vintage));
+      if (existing) {
+        if (!inventoryEditing) {
+          row.quantity += existing.quantity;
+          for (const key of ["region","country","wine_type"]) row[key] ||= existing[key];
+        }
+        await updateInventory(existing,row);
+      } else {
+        const { error } = await sb.from("wine_inventory").insert(row);
+        if (error) throw error;
+      }
+      $("inventory-dialog").close();
+      await loadInventory();
+      if (row.quantity > 0) void lookupInventory(row);
+    } catch (error) {
+      const message = error.code === "23505" ? "Ya existe esa combinación de productor, vino y añada. Actualiza el inventario e inténtalo de nuevo." : error instanceof Error ? error.message : "No se pudo guardar la botella.";
+      ($("inventory-dialog").open ? $("i-error") : $("i-message")).textContent = message;
+    } finally {
+      $("i-save").disabled = false;
+    }
   }
 
   function renderFilters(groups) {
@@ -731,18 +903,66 @@
   }
 
   // ---------- events ----------
-  for (const id of ["f-type", "r-type"]) {
+  for (const id of ["f-type", "r-type", "i-type"]) {
     $(id).innerHTML = '<option value="">Unspecified</option>' + wineTypes.map(type => `<option>${type}</option>`).join("");
   }
-  function showView(research) {
-    $("collection-view").hidden = research;
-    $("research-view").hidden = !research;
-    $("add").hidden = research;
-    $("collection-tab").setAttribute("aria-selected", String(!research));
-    $("research-tab").setAttribute("aria-selected", String(research));
+  function refreshInventory() {
+    return loadInventory().catch(() => {
+      $("i-message").textContent = "No se pudo cargar el inventario. Vuelve a abrir la pestaña para intentarlo de nuevo.";
+      if (!inventoryLoaded) $("i-count").textContent = "Inventario no disponible";
+    });
   }
-  $("collection-tab").addEventListener("click", () => showView(false));
-  $("research-tab").addEventListener("click", () => showView(true));
+  function showView(view) {
+    for (const tab of ["collection","research","inventory"]) {
+      $(tab + "-view").hidden = tab !== view;
+      $(tab + "-tab").setAttribute("aria-selected", String(tab === view));
+    }
+    $("add").hidden = view !== "collection";
+    if (view === "inventory" && sb) {
+      $("i-message").textContent = "";
+      void refreshInventory().then(async () => {
+        for (const row of inventory.filter(item => item.quantity > 0)) {
+          if ($("inventory-view").hidden) break;
+          await lookupInventory(row);
+        }
+      });
+    }
+  }
+  for (const view of ["collection","research","inventory"]) $(view + "-tab").addEventListener("click", () => showView(view));
+  $("i-add").addEventListener("click", () => inventoryForm());
+  $("i-cancel").addEventListener("click", () => $("inventory-dialog").close());
+  $("inventory-form").addEventListener("submit", saveInventory);
+  $("i-search").addEventListener("input", renderInventory);
+  for (const id of ["i-sort","i-region-filter","i-vintage-filter","i-status-filter"]) $(id).addEventListener("change", renderInventory);
+  $("i-list").addEventListener("toggle", event => {
+    const details = event.target;
+    if (!details.dataset.inventoryDetails || !details.isConnected) return;
+    const id = details.dataset.inventoryDetails;
+    if (details.open) {
+      inventoryExpanded.add(id);
+      const row = inventory.find(item => item.id === id);
+      if (row) void lookupInventory(row);
+    } else inventoryExpanded.delete(id);
+  }, true);
+  $("i-list").addEventListener("click", async event => {
+    const button = event.target.closest("[data-inventory-edit],[data-inventory-open]");
+    if (!button || inventoryBusy) return;
+    const row = inventory.find(item => item.id === (button.dataset.inventoryEdit || button.dataset.inventoryOpen));
+    if (!row) return;
+    if (button.dataset.inventoryEdit) return inventoryForm(row);
+    inventoryBusy = true;
+    renderInventory();
+    try {
+      await updateInventory(row,{ quantity: row.quantity - 1 });
+      await loadInventory();
+      $("i-message").textContent = `Se descontó una botella de ${row.name} ${row.vintage}.`;
+    } catch (error) {
+      $("i-message").textContent = error instanceof Error ? error.message : "No se pudo descontar la botella.";
+    } finally {
+      inventoryBusy = false;
+      renderInventory();
+    }
+  });
   $("research-form").addEventListener("submit", findResearchWindow);
   $("filters").addEventListener("change", event => {
     const checkbox = event.target.closest('input[type="checkbox"]');
@@ -804,7 +1024,12 @@
   });
 
   // Pick up friends' changes when the app comes back to the foreground, and every minute while open.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && sb) refresh(); });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && sb) {
+      refresh();
+      if (!$("inventory-view").hidden) refreshInventory();
+    }
+  });
   setInterval(() => { if (!document.hidden && sb) refresh(); }, 60000);
 
   // ---------- start ----------
