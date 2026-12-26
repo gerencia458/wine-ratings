@@ -239,6 +239,28 @@
     ];
   }
 
+  function decantingAdvice(wine, vintage, language = "en") {
+    const english = language === "en";
+    const type = typeFor(wine);
+    const age = thisYear - Number(vintage);
+    const profile = norm([wine.name, wine.grape, wine.region].join(" "));
+    if (type === "Sparkling" || type === "White" || type === "Rosé") {
+      return english ? "Usually no decanting" : "Normalmente no hace falta decantar";
+    }
+    if (type !== "Red" && !/\b(rioja|ribera del duero|toro|barolo|barbaresco)\b/.test(profile)) {
+      return english ? "Taste first" : "Prueba antes de decantar";
+    }
+    if (age >= 20) return english ? "Just before serving if there’s sediment" : "Justo antes de servir si hay sedimento";
+    if (age >= 12) return english ? "15–30 min; taste first" : "15–30 min, probando primero";
+    if (/cabernet|nebbiolo|barolo|barbaresco|tannat|toro/.test(profile)) return "45–60 min";
+    return "30 min";
+  }
+
+  function decantingLine(wine, vintage, language = "en") {
+    const english = language === "en";
+    return `<p class="cellar-serving">${english ? "Decant" : "Decantar"} · <strong>${decantingAdvice(wine, vintage, language)}</strong> · ${english ? "App estimate" : "Estimación de la app"}</p>`;
+  }
+
   let sb = null;
   let wines = new Map();      // id -> {id, producer, name, region, grape}
   let tastings = new Map();   // id -> {id, wineId, vintage, rating, price, createdAt}
@@ -394,6 +416,7 @@
       <p>${esc(advice)}</p>
       <p>${windowLabel} · <strong>${start}–${end}</strong> · ${windowSource ? sourceLink(windowSource) : estimateLabel}</p>
       <p>${peakLabel} · <strong>${esc(peak)}</strong> · ${peakSource ? sourceLink(peakSource) : estimateLabel}</p>
+      ${english ? "" : decantingLine(wine, vintage, language)}
       ${!peakSource && googlePeak ? `<p class="cellar-basis">${english ? "Peak estimated by Google AI Mode and checked against the published drinking window." : "Pico estimado con Google AI Mode y contrastado con la ventana publicada."}</p>` : ""}
       ${stages.map(stage => `<p><b>${stage.label} · ${stage.start === stage.end ? stage.start : `${stage.start}–${stage.end}`}</b> · ${stage.description}</p>`).join("")}
       ${!windowSource ? `<p class="cellar-basis">${esc(estimate.basis)}</p>` : ""}
@@ -504,6 +527,7 @@
       <p>${labels[status]}</p>
       ${status === "unknown" ? "" : `<p>Drinking window <b>${plan.start}–${plan.end}</b>${plan.windowSource ? "" : " · App estimate"}</p>
       <p>Peak drinking <b>${esc(plan.peak)}</b>${plan.peakSource ? "" : " · App estimate"}</p>`}
+      ${decantingLine(wine, row.vintage)}
       <div class="inventory-actions">
         <div class="bottle-stepper" role="group" aria-label="Cantidad de ${esc(wine.name)} ${esc(row.vintage)}">
           <button type="button" class="btn" data-inventory-adjust="${row.id}" data-delta="-1" aria-label="Remove one bottle" ${inventoryBusy.has(row.id) ? "disabled" : ""}>−</button>
