@@ -256,9 +256,20 @@
     return "30 min";
   }
 
-  function decantingLine(wine, vintage, language = "en") {
+  const publishedDecanting = {
+    "bodegas la horra|corimbo i|2016": "https://www.enterwine.com/en/corimbo-i-2016",
+    "bodegas la horra|corimbo i|2018": "https://www.enterwine.com/en/corimbo-i-2018",
+  };
+
+  function decantingLine(wine, vintage, language = "en", compact = false) {
     const english = language === "en";
-    return `<p class="cellar-serving">${english ? "Decant" : "Decantar"} · <strong>${decantingAdvice(wine, vintage, language)}</strong> · ${english ? "App estimate" : "Estimación de la app"}</p>`;
+    const url = publishedDecanting[wineKey(wine.producer, wine.name) + "|" + vintage];
+    const guidance = url ? "40–60 min" : decantingAdvice(wine, vintage, language);
+    const attribution = url ? "Enterwine" : english ? "App estimate" : "Estimación de la app";
+    const line = `${english ? "Decant" : "Decantar"} · <strong>${guidance}</strong> · `;
+    if (compact) return `<span class="cellar-serving">${line}${attribution}</span>`;
+    const source = { name: attribution, url: url || "https://www.wineenthusiast.com/basics/how-long-wine-breathe/" };
+    return `<p class="cellar-serving">${line}${sourceLink(source)}</p>`;
   }
 
   let sb = null;
@@ -772,6 +783,7 @@
                   <strong>${esc(plan.advice)}</strong>
                   <span>Ventana <b>${plan.start}–${plan.end}</b>${plan.windowSource ? "" : " · Estimación de la app"}</span>
                   <span>Mejor momento <b>${esc(plan.peak)}</b>${plan.peakSource ? "" : " · Estimación de la app"}</span>
+                  ${decantingLine(g.w, v.vintage, "es", true)}
                 </span>`}
               </button>
               ${isOpen ? `<div class="tastings">
