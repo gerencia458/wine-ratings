@@ -654,8 +654,12 @@
     });
   }
 
+  let latestResearch = 0;
+  const pendingResearch = new Map();
+
   async function findResearchWindow(event) {
     event.preventDefault();
+    const request = ++latestResearch;
     const producer = $("r-producer").value.trim();
     const name = $("r-wine").value.trim();
     const vintage = $("r-vintage").value.trim().toUpperCase();
@@ -671,13 +675,19 @@
     const wine = { ...saved, producer: producer || saved?.producer || "", name, type: $("r-type").value || saved?.type };
     const sources = savedSources(wine, vintage);
     const show = (results, status) => {
+      if (request !== latestResearch) return;
       $("research-result").innerHTML = `<h2>${esc(name)} · ${esc(vintage)}</h2>${windowCard(wine, vintage, results, status)}`;
     };
     if (hasCompleteGuidance(sources) || vintage === "NV") return show(sources, "");
-    $("r-submit").disabled = true;
     show(sources, "Looking for published sources…");
+    const queryKey = JSON.stringify([norm(producer), norm(name), vintage]);
     try {
-      const { data, error } = await sb.functions.invoke("drinking-window", { body: { producer, name, vintage } });
+      if (!pendingResearch.has(queryKey)) {
+        const lookup = sb.functions.invoke("drinking-window", { body: { producer, name, vintage } })
+          .finally(() => pendingResearch.delete(queryKey));
+        pendingResearch.set(queryKey, lookup);
+      }
+      const { data, error } = await pendingResearch.get(queryKey);
       if (error) throw error;
       if (saved && data?.sources?.length) {
         const key = saved.id + "|" + vintage;
@@ -687,8 +697,6 @@
       show(mergeSources(sources, data?.sources || []), data?.status === "searching" ? "A search is already in progress. Try again in a moment." : "");
     } catch {
       show(sources, "Source lookup is temporarily unavailable.");
-    } finally {
-      $("r-submit").disabled = false;
     }
   }
 
